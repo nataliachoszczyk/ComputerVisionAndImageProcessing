@@ -4,9 +4,10 @@
 
 | Date | Job | Link | Comment | Status |
 |---|---|---|---|---|
-| 2026-12-11 | smoke-v1 | [sigk-p4-smoke-v1](https://www.kaggle.com/code/bigdatamazur/sigk-p4-smoke-v1) | Smoke test on 8 meshes, 40 steps: `smoke-v1a` (A), `smoke-v1b` (B), `smoke-v1o` (`opt`, B). | to run |
-| 2026-12-11 | gnn-v1ab | [sigk-p4-gnn-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-gnn-v1ab) | 20000 steps: `gnn-v1a` (base, variant A), `gnn-v1b` (base, variant B). | to run |
-| 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). | to run |
+| 2026-12-11 | smoke-v1 | [sigk-p4-smoke-v1](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-smoke-v1) | Smoke test on 8 meshes, 40 steps: `smoke-v1a` (A), `smoke-v1b` (B), `smoke-v1o` (`opt`, B). Result: all steps work on the GPU (torch 2.11.0+cu130), 1 min for the job. | complete |
+| 2026-12-11 | gnn-v1ab | [sigk-p4-gnn-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-gnn-v1ab) | 20000 steps: `gnn-v1a` (base, variant A), `gnn-v1b` (base, variant B). Deadline 1.5 h. Result: 20 min for each run. The train loss decreases, but the tune score stays above 1 at all checkpoints (A: 1.13 to 1.31, B: 1.14 to 1.18). Thus the best checkpoint is the start, and the output is equal to QEM. | complete |
+| 2026-12-12 | diag-v1 | [sigk-p4-diag-v1](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-diag-v1) | 3000 steps, evaluation each 250 steps: `diag-v1a` (A), `diag-v1b` (B). Shows the Chamfer ratio and the angle ratio of the tune meshes and of 5 train meshes. | running |
+| 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). | to run |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). | to run |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). | to run |
 
@@ -94,3 +95,14 @@ Steps:
   The defaults are now `w_normal=0.1` and `w_smooth=1`.
 - Add the jobs `smoke-v1`, `gnn-v1ab`, `gnn-v1cd`, `gnn-v1ef` and `gnn-v1g-opt`. Each job uses the two GPUs of a T4 x2 session. The main process prepares the data once, before the start of the two processes. The jobs use three Kaggle accounts.
 - Add `04-compression/context/` (lecture slides) to `.gitignore`.
+
+### 2026-12-12
+
+- Run `smoke-v1` on Kaggle (account `mikoajrowicki`): complete in 1 min, no errors. Pip shows conflicts of `datasets`, `litellm` and `gradio` with `huggingface_hub` 2.7.0. The jobs do not use these packages.
+- The smoke test gives approximately 0.1 s for each step. Thus a job with 20000 steps takes approximately 1 h. Set a deadline of 1.5 h in the training jobs, because the account `mikoajrowicki` has only 2 h of GPU time now.
+- Move the job `gnn-v1cd` to the account `bigdatamazur`.
+- Start `gnn-v1ab`.
+- `gnn-v1ab` is complete in 20 min, without errors. The network does not improve the tune meshes: the tune score is above 1 at all checkpoints. The selected checkpoint is the start (the QEM mesh).
+- Stop the start of the other jobs of round 1, because they use the same base.
+- Add to the history the Chamfer ratio and the angle ratio of the tune meshes and of 5 train meshes. They show if the problem is the generalization or the metric.
+- The local diagnostic run stopped, because the local machine had too little free memory. Add the job `diag-v1` on Kaggle instead.

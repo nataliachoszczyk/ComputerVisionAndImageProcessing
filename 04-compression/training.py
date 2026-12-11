@@ -83,10 +83,13 @@ def score(sample, displacement, folder):
 
 
 def relative(scores, baseline):
-    """Selection score: the mean of Chamfer and RMSE angle, each divided by the value without a network. Below 1 is better."""
-    values = [(s["chamfer"] / max(b["chamfer"], 1e-12) + s["rmse_angle_deg"] / max(b["rmse_angle_deg"], 1e-12)) / 2
-              for s, b in zip(scores, baseline)]
-    return float(np.mean(values))
+    """Chamfer and RMSE angle, each divided by the value without a network, as means over the meshes. Below 1 is better.
+
+    The selection score is the mean of the two values.
+    """
+    chamfer = np.mean([s["chamfer"] / max(b["chamfer"], 1e-12) for s, b in zip(scores, baseline)])
+    angle = np.mean([s["rmse_angle_deg"] / max(b["rmse_angle_deg"], 1e-12) for s, b in zip(scores, baseline)])
+    return float((chamfer + angle) / 2), float(chamfer), float(angle)
 
 
 def write_csv(rows, path):
@@ -143,7 +146,10 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", u
         tmp.mkdir(exist_ok=True)
         zero = lambda sample: torch.zeros_like(sample["vertices"])
         baseline = [score(s, zero(s), tmp) for s in tune_set]
-        best, best_state = relative(baseline, baseline) if tune_set else 1.0, copy.deepcopy(model.state_dict())
+        # A few train meshes show if the network fits the train data in the real metrics.
+        watch = train[:5]
+        watch_baseline = [score(s, zero(s), tmp) for s in watch]
+        best, best_state = 1.0, copy.deepcopy(model.state_dict())
         running = np.zeros(3)
         for step in range(1, steps + 1):
             optimizer.zero_grad()
@@ -156,10 +162,13 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", u
             late = deadline_hours and time.time() - start > deadline_hours * 3600
             if step % eval_every == 0 or step == steps or late:
                 with torch.no_grad():
-                    tune_score = relative([score(s, predict(s), tmp) for s in tune_set], baseline) if tune_set else 1.0
+                    tune_scores = [score(s, predict(s), tmp) for s in tune_set]
+                    tune_score, tune_chamfer, tune_angle = relative(tune_scores, baseline) if tune_set else (1.0, 1.0, 1.0)
+                    _, train_chamfer, train_angle = relative([score(s, predict(s), tmp) for s in watch], watch_baseline)
                 chamfer, normal, smooth = running / eval_every
                 history.append(dict(step=step, chamfer=chamfer, normal=normal, smooth=smooth, tune=tune_score,
-                                    minutes=(time.time() - start) / 60))
+                                    tune_chamfer=tune_chamfer, tune_angle=tune_angle, train_chamfer=train_chamfer,
+                                    train_angle=train_angle, minutes=(time.time() - start) / 60))
                 print(history[-1], flush=True)
                 running[:] = 0
                 if tune_score < best:

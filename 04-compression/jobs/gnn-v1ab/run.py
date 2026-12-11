@@ -17,7 +17,7 @@ VARIANTS = {
     "gnn-v1b": dict(variant="b"),
 }
 PLAN = [["gnn-v1a"], ["gnn-v1b"]]  # one list for each GPU
-SETTINGS = dict(steps=20000, eval_every=1000, deadline_hours=10)
+SETTINGS = dict(steps=20000, eval_every=1000, deadline_hours=1.5)
 
 
 def run(codenames, gpu):
