@@ -1,4 +1,4 @@
-"""Vertex features of a mesh and a small graph network that moves the vertices."""
+"""Vertex features, the decoder network that moves the vertices, and the encoder network that makes the stored codes."""
 import numpy as np
 import torch
 from torch import nn
@@ -11,7 +11,7 @@ def edge_index(mesh):
 
 
 def vertex_features(mesh, is_new=None, use_position=True):
-    """Features of each vertex, computed only from the compressed mesh (the network never sees the original).
+    """Decoder features of each vertex, computed only from the stored mesh (the decompression has no original).
 
     position (3, optional), vertex normal (3), vector to the mean of the neighbours (3),
     mean edge length (1), spread of the adjacent face normals (1), log degree (1), is_new flag (1).
@@ -61,6 +61,47 @@ class Layer(nn.Module):
 
     def forward(self, h, edges):
         return h + self.mlp(torch.cat([h, neighbour_mean(h, edges)], dim=1))
+
+
+def quantize(code):
+    """8-bit quantization of a code in [-1, 1]. The gradient passes through the rounding (straight-through)."""
+    return code + (torch.round(code * 127) / 127 - code).detach()
+
+
+def pool_to_stored(h, parents, weights, stored_count):
+    """Weighted mean of the vertex states into the stored vertices (the parents of each vertex)."""
+    out = torch.zeros(stored_count, h.shape[1], device=h.device)
+    total = torch.zeros(stored_count, 1, device=h.device)
+    for k in range(parents.shape[1]):
+        out.index_add_(0, parents[:, k], h * weights[:, k:k + 1])
+        total.index_add_(0, parents[:, k], weights[:, k:k + 1])
+    return out / total.clamp(min=1e-12)
+
+
+def spread_to_vertices(code, parents, weights):
+    """The code of each vertex: the weighted mean of the codes of its stored parents."""
+    return sum(code[parents[:, k]] * weights[:, k:k + 1] for k in range(parents.shape[1]))
+
+
+class Encoder(nn.Module):
+    """Sees the original near each vertex and gives a quantized code for each stored vertex.
+
+    context: (n, k, 6) offsets and normals of the k nearest original points of each vertex.
+    """
+
+    def __init__(self, in_features, code_size, hidden=64, layers=2):
+        super().__init__()
+        self.points = nn.Sequential(nn.Linear(6, hidden), nn.SiLU(), nn.Linear(hidden, hidden))
+        self.vertex = nn.Sequential(nn.Linear(in_features + hidden, hidden), nn.SiLU(), nn.Linear(hidden, hidden))
+        self.layers = nn.ModuleList(Layer(hidden) for _ in range(layers))
+        self.head = nn.Linear(hidden, code_size)
+
+    def forward(self, features, context, edges, parents, weights, stored_count):
+        local = self.points(context).max(dim=1).values
+        h = self.vertex(torch.cat([features, local], dim=1))
+        for layer in self.layers:
+            h = layer(h, edges)
+        return quantize(torch.tanh(self.head(pool_to_stored(h, parents, weights, stored_count))))
 
 
 class MeshNet(nn.Module):

@@ -2,6 +2,7 @@
 import csv
 from pathlib import Path
 
+import numpy as np
 import trimesh
 from huggingface_hub import snapshot_download
 
@@ -59,6 +60,29 @@ def clean_normalized(input_path):
 def save_ply(mesh, path):
     """Binary PLY with only the vertices and the faces, so that the file size depends only on the two counts."""
     trimesh.Trimesh(mesh.vertices, mesh.faces, process=False).export(path, encoding="binary")
+
+
+def save_stored(mesh, codes, path):
+    """Binary PLY of the stored mesh with the int8 codes of the encoder as extra vertex properties.
+
+    The file size is 12 + code_size bytes for each vertex, 13 bytes for each face and a header.
+    """
+    vertex_type = [("x", "<f4"), ("y", "<f4"), ("z", "<f4")] + [(f"c{i}", "i1") for i in range(codes.shape[1])]
+    vertices = np.empty(len(mesh.vertices), dtype=vertex_type)
+    for i, axis in enumerate("xyz"):
+        vertices[axis] = mesh.vertices[:, i]
+    for i in range(codes.shape[1]):
+        vertices[f"c{i}"] = codes[:, i]
+    faces = np.empty(len(mesh.faces), dtype=[("n", "u1"), ("v", "<i4", (3,))])
+    faces["n"], faces["v"] = 3, mesh.faces
+    header = ["ply", "format binary_little_endian 1.0", f"element vertex {len(vertices)}",
+              "property float x", "property float y", "property float z",
+              *[f"property char c{i}" for i in range(codes.shape[1])],
+              f"element face {len(faces)}", "property list uchar int vertex_indices", "end_header", ""]
+    with open(path, "wb") as f:
+        f.write("\n".join(header).encode("ascii"))
+        f.write(vertices.tobytes())
+        f.write(faces.tobytes())
 
 
 def subdivide(mesh):

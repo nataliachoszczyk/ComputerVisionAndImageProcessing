@@ -6,10 +6,11 @@
 |---|---|---|---|---|
 | 2026-12-11 | smoke-v1 | [sigk-p4-smoke-v1](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-smoke-v1) | Smoke test on 8 meshes, 40 steps: `smoke-v1a` (A), `smoke-v1b` (B), `smoke-v1o` (`opt`, B). Result: all steps work on the GPU (torch 2.11.0+cu130), 1 min for the job. | complete |
 | 2026-12-11 | gnn-v1ab | [sigk-p4-gnn-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-gnn-v1ab) | 20000 steps: `gnn-v1a` (base, variant A), `gnn-v1b` (base, variant B). Deadline 1.5 h. Result: 20 min for each run. The train loss decreases, but the tune score stays above 1 at all checkpoints (A: 1.13 to 1.31, B: 1.14 to 1.18). Thus the best checkpoint is the start, and the output is equal to QEM. | complete |
-| 2026-12-12 | diag-v1 | [sigk-p4-diag-v1](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-diag-v1) | 3000 steps, evaluation each 250 steps: `diag-v1a` (A), `diag-v1b` (B). Shows the Chamfer ratio and the angle ratio of the tune meshes and of 5 train meshes. | running |
-| 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). | to run |
-| 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). | to run |
-| 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). | to run |
+| 2026-12-12 | diag-v1 | [sigk-p4-diag-v1](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-diag-v1) | 3000 steps, evaluation each 250 steps: `diag-v1a` (A), `diag-v1b` (B). Shows the Chamfer ratio and the angle ratio of the tune meshes and of 5 train meshes. Result after 3000 steps (ratio to QEM, train / tune): A Chamfer 0.81 / 1.03, angle 1.25 / 1.30; B Chamfer 0.88 / 1.17, angle 1.28 / 1.07. 6 min. | complete |
+| 2026-12-12 | cal-v2 | [sigk-p4-cal-v2](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-cal-v2) | `opt` (B, 1000 steps) on the 10 tune meshes only, angle loss: `w_normal` 0.01, 0.05, 0.2 and `w_smooth` 0.1, 1. | running |
+| 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
+| 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
+| 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
 
 ## Plan
 
@@ -106,3 +107,27 @@ Steps:
 - Stop the start of the other jobs of round 1, because they use the same base.
 - Add to the history the Chamfer ratio and the angle ratio of the tune meshes and of 5 train meshes. They show if the problem is the generalization or the metric.
 - The local diagnostic run stopped, because the local machine had too little free memory. Add the job `diag-v1` on Kaggle instead.
+- Result of `diag-v1` (ratios to QEM, below 1 is better):
+
+  | Variant | Chamfer train | Chamfer tune | Angle train | Angle tune |
+  |---|---|---|---|---|
+  | A | 0.81 | 1.03 | 1.25 | 1.30 |
+  | B | 0.88 | 1.17 | 1.28 | 1.07 |
+
+  - The network decreases the Chamfer distance on the train meshes, but not on the tune meshes. The network does not generalize.
+  - The RMSE angle increases also on the train meshes. Thus the loss does not follow the angle metric.
+  - The direct optimization (`opt`, calibration) decreases both metrics. Thus the problem is the information: the QEM mesh alone does not show where the lost details were.
+- Decision: change to an encoder and a decoder, as in Neural Progressive Meshes with features (lecture W08, slide 41).
+  - The compression can use the original. Only the decompression cannot use it.
+  - The encoder sees the original near each vertex and gives a small code for each stored vertex. The code is quantized to 8-bit integers.
+  - The stored PLY file holds the code as extra vertex properties. Thus the code is a part of the stored file size.
+  - The decoder (the network of round 1) gets the base mesh and the codes, and it gives the displacements.
+  - In variant B, the code of a vertex of the 2.5% mesh controls the vertices of the subdivision near it.
+  - The normal loss changes to the squared angle between the normal of each original point and the normal of the nearest output point. This is closer to the RMSE angle of the task.
+- Add the encoder to `model.py`:
+  - For each vertex, a point MLP with a max pool reads the 16 nearest original points (offsets and normals).
+  - 2 message passing layers, then a weighted mean into the stored vertices (the parents), then tanh and an 8-bit quantization with a straight-through gradient.
+  - The decoder gets the code of each vertex as extra features: the weighted mean of the codes of its parents. A new vertex of the subdivision has the two ends of its coarse edge as parents.
+- Add `save_stored` to `data.py`: a binary PLY file with the codes as `char` vertex properties. Trimesh reads the file again without a change.
+- Change `training.py`: the options `code_size` (0 gives only the decoder) and `normal_loss` (`angle` or `cos`). The new default is `normal_loss="angle"` with `w_normal=0.05`. This weight is not calibrated yet.
+- Local smoke test on 8 meshes (30 steps): the encoder and decoder (A and B), the decoder only, and `opt` all work. With 2 codes, the stored ratio of `chair_0984` (B) changes from 1.25 to 1.20.
