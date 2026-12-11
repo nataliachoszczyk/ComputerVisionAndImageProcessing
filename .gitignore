@@ -10,6 +10,10 @@ outputs/
 *.NEF
 .venv/
 CLAUDE.local.md
+# Lecture slides: local context only, not part of the repository.
+04-compression/context/
+# Kaggle API tokens. They give full access to the accounts.
+.kaggle/
 
 *.npy
 *.npz

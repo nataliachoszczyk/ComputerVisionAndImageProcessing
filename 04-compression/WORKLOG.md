@@ -1,0 +1,96 @@
+# Work log: project 4
+
+## Jobs
+
+| Date | Job | Link | Comment | Status |
+|---|---|---|---|---|
+| 2026-12-11 | smoke-v1 | [sigk-p4-smoke-v1](https://www.kaggle.com/code/bigdatamazur/sigk-p4-smoke-v1) | Smoke test on 8 meshes, 40 steps: `smoke-v1a` (A), `smoke-v1b` (B), `smoke-v1o` (`opt`, B). | to run |
+| 2026-12-11 | gnn-v1ab | [sigk-p4-gnn-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-gnn-v1ab) | 20000 steps: `gnn-v1a` (base, variant A), `gnn-v1b` (base, variant B). | to run |
+| 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). | to run |
+| 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). | to run |
+| 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). | to run |
+
+## Plan
+
+The task: a neural network compresses 3D meshes from ModelNet10_small. The test set has 10 meshes: the last model of each class. The script `decimate_mesh` of the task (QEM) is the baseline.
+
+Decisions:
+
+- The network moves the vertices of a QEM mesh. It does not select the vertices or the faces.
+- Variant A: QEM to 10% of the faces, then the network moves the vertices. The compression ratio stays the same as QEM 10%. The goal is a smaller error.
+- Variant B: QEM to 2.5% of the faces, then a midpoint subdivision (each triangle into 4), then the network moves the vertices. The output has the face count of QEM 10%. The stored file is the 2.5% base mesh, and the network is a shared decoder. This method comes from Neural Progressive Meshes (lecture W08, slides 34-41).
+- The network is local. It gets the features of one vertex and its neighbourhood, and it gives the displacement of this vertex. Thus each vertex is one training sample, and 40 training meshes are sufficient.
+- Each variant has its own trained model. The code is the same.
+- All meshes for the compression ratio are binary PLY files. Thus the ratio depends only on the vertex count and the face count.
+- The report gives the compression ratio of the output file and of the stored base mesh.
+- The Chamfer distance is the form of lecture W07 (slide 26): the sum of the squared distances to the nearest point, in the two directions. All meshes use the same number of surface samples and the same seed.
+- The angular RMSE uses `compute_normal_error` of the task without changes.
+- All metrics compare with the original mesh after the same normalization as in `decimate_mesh`.
+
+Steps:
+
+1. Data (`data.py`): download, split, clean, normalize, QEM 10% and 2.5%, binary PLY files.
+2. Metrics (`metrics.py`) and the baselines: QEM 10%, QEM 2.5%, QEM 2.5% with subdivision and no network.
+3. Model and training (`model.py`, `training.py`): local features, MLP, a loss from the Chamfer distance, the normal error and a smoothness term.
+4. Experiments: variant A and variant B, then variants with one change each.
+5. Evaluation: the table of the task for the 10 test meshes, renders and error maps.
+6. Report (`SUMMARY.md`), README, pull request.
+
+## Log
+
+### 2026-12-11
+
+- Make the branch `pro4` and the folder `04-compression`.
+- Read the task and the lectures W07, W08 and W09. Write the plan.
+- Add `.kaggle/` to `.gitignore`. The Kaggle tokens of the three accounts are in `04-compression/.kaggle/`.
+- Add `trimesh`, `fast-simplification`, `rtree` and `huggingface_hub` to `requirements.txt`. Install them with uv.
+- Check the QEM of trimesh on a test sphere and the access to the three Kaggle accounts.
+- Look at the data. The data set has 50 OFF files, 5 for each of the 10 classes. Many meshes are small: 25 meshes have fewer than 1000 faces after the cleaning.
+- The QEM of the task does not reach the target on most meshes. Examples (test meshes, faces after QEM 10% / target): `bathtub_0154` 625/86, `table_0490` 557/98, `desk_0255` 164/26. The meshes have many separate parts and open boundaries, and their parts are almost minimal. A higher `aggression` does not help. Decision: keep variant A and variant B. The report gives the real face counts.
+- Add `data.py`:
+  - `decimate_mesh` is the script of the task without changes.
+  - The original mesh gets the same cleaning and normalization, without QEM.
+  - All meshes are binary PLY files with only vertices and faces. The file size is 12 bytes for each vertex, 13 bytes for each face and a header.
+  - On 5 train meshes, 2.5% gives fewer than 4 faces. These meshes get the smallest valid target (4 faces). `desk_0228` then has only 3 faces.
+  - `meshes.csv` lists the split and the face counts. The data preparation takes 17 s on the local CPU.
+- Add `subdivide` to `data.py` (midpoint subdivision of trimesh).
+- Add `metrics.py`:
+  - `compression_ratio`: the size of `original.ply` divided by the size of the compressed file.
+  - `chamfer`: the form of lecture W07. 10000 surface samples on each mesh, with fixed seeds. The value is a sum, so it is approximately 20000 times the mean squared distance.
+  - `compute_normal_error`: the code of the task without changes. Its sampling uses the shared generator of trimesh, so `evaluate` gives this generator a fixed seed. Two runs give equal values.
+  - `evaluate` gives two compression ratios: of the output file (`ratio`) and of the stored file (`ratio_stored`).
+- Run the baselines without a network on all 50 meshes (2.5 min on the local CPU): `results/baselines/baselines.csv`. Means on the 10 test meshes:
+
+  | Method | ratio | ratio_stored | Chamfer | RMSE angle (deg) |
+  |---|---|---|---|---|
+  | `qem10` | 5.48 | 5.48 | 292.6 | 57.2 |
+  | `qem025` | 6.09 | 6.09 | 390.3 | 60.7 |
+  | `qem025-sub` | 1.63 | 6.09 | 391.0 | 60.8 |
+
+- The errors of QEM are large on some meshes. This is not an error of the metrics:
+  - `table_0490`: QEM removes the legs. The height of the mesh changes from 1.4 to 0.38, and the Chamfer distance is 2293.
+  - `desk_0255`: 31% of the sampled normals point in the opposite direction after QEM. The RMSE angle is 103 degrees.
+  - `bathtub_0154`: QEM keeps the shape (Chamfer 3.05, RMSE angle 4.75 degrees).
+- The subdivision without a network does not change the shape. Thus `qem025-sub` has the same errors as `qem025`. Only the network can use the new vertices.
+- Add `model.py`:
+  - The features of a vertex come only from the compressed mesh. The network never sees the original.
+  - Features: position (optional), vertex normal, vector to the mean of the neighbours, mean edge length, spread of the adjacent face normals, log degree, flag of a new vertex (variant B).
+  - `MeshNet`: an encoder, 3 message passing layers (mean of the neighbours, residual MLP), and a head that gives the displacement. A tanh limits the displacement to 0.1. The head starts at zero, so the first output is the QEM mesh.
+- Add `training.py`:
+  - Loss: the Chamfer distance (mean form) between points on the output surface and on the original surface, plus `w_normal` times the normal error (1 - cos), plus `w_smooth` times the difference of the displacements of neighbour vertices.
+  - The 4th train model of each class is the tune part (10 meshes). It selects the checkpoint. 30 meshes train the network.
+  - Selection score: the mean of Chamfer and RMSE angle, each divided by the value without a network.
+  - Mode `opt`: no network. Each tune and test mesh gets its own displacement, optimized against its original. This is an upper bound.
+- Local smoke test on 8 meshes (60 steps, variants A and B, and mode `opt`): all steps work, also the final scores and files.
+- In the smoke test, `opt` on `chair_0984` (variant B) decreases the Chamfer distance (6.12 to 5.68), but it increases the RMSE angle (27.8 to 37.8 degrees). The weights of the loss need a calibration on the tune meshes.
+- Calibrate the weights with `opt` (variant B, 300 steps) on 5 tune meshes (14 min on the local CPU). Without a network: Chamfer 115.9, RMSE angle 72.4 degrees. Selection score (lower is better):
+
+  | `w_normal` | `w_smooth` 1 | `w_smooth` 30 | `w_smooth` 300 |
+  |---|---|---|---|
+  | 0.01 | 0.616 | 0.753 | 0.875 |
+  | 0.1 | **0.550** (Chamfer 20.0, RMSE 50.4) | 0.759 | 0.905 |
+  | 1.0 | 0.749 | 0.807 | 0.903 |
+
+  The defaults are now `w_normal=0.1` and `w_smooth=1`.
+- Add the jobs `smoke-v1`, `gnn-v1ab`, `gnn-v1cd`, `gnn-v1ef` and `gnn-v1g-opt`. Each job uses the two GPUs of a T4 x2 session. The main process prepares the data once, before the start of the two processes. The jobs use three Kaggle accounts.
+- Add `04-compression/context/` (lecture slides) to `.gitignore`.
