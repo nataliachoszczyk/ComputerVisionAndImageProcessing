@@ -23,7 +23,7 @@ from torch import nn
 from torch.nn.utils import parameters_to_vector, vector_to_parameters
 
 from data import load_ply, prepare, save_ply
-from metrics import evaluate
+from metrics import chamfer_vertices, evaluate
 from model import Layer, edge_index, vertex_features
 from training import tune_names
 
@@ -31,6 +31,7 @@ TARGET_RATIO = 0.10
 PROXY_SAMPLES = 5000
 CHAMFER_EPS = 1e-4  # mean squared distance that counts as no error, so a nearly lossless mesh does not give a large ratio
 ANGLE_EPS = 1.0  # degrees, for the same reason
+VERTEX_EPS = 0.01  # Chamfer sum on vertices, for the same reason
 MAX_LOG = float(np.log(100.0))  # range of the network output and of the anchor vertices
 
 
@@ -118,13 +119,13 @@ class WeightNet(nn.Module):
         return self.max_log * torch.tanh(self.head(h)).squeeze(1)
 
 
-def load_sample(root, row, invariant):
+def load_sample(root, row, invariant, vertex=False):
     original = load_ply(Path(root) / "meshes" / row["name"] / "original.ply")
     points, face_index = trimesh.sample.sample_surface(original, PROXY_SAMPLES, seed=11)
     features = original_features(original, invariant)
     sample = dict(name=row["name"], original=original, target=int(len(original.faces) * TARGET_RATIO),
                   features=(features - features.mean(0)) / (features.std(0) + 1e-6), edges=edge_index(original),
-                  points=points, normals=original.face_normals[face_index], tree=cKDTree(points))
+                  points=points, normals=original.face_normals[face_index], tree=cKDTree(points), vertex=vertex)
     sample["base"] = proxy(sample, simplify(original, sample["target"]))
     return sample
 
@@ -134,18 +135,20 @@ def proxy(sample, mesh):
 
     Chamfer: mean squared distance in the two directions. Angle: RMSE of the angle between the normal of each
     original sample and the normal of the nearest output sample (the task uses the nearest face instead).
+    With sample["vertex"], the third value is the Chamfer distance on all vertices (the main form of the report).
     """
     points, face_index = trimesh.sample.sample_surface(mesh, 2 * PROXY_SAMPLES, seed=12)
     to_out, nearest = cKDTree(points).query(sample["points"])
     to_orig, _ = sample["tree"].query(points)
     dots = np.clip(np.sum(sample["normals"] * mesh.face_normals[face_index][nearest], axis=1), -1, 1)
-    return float(np.mean(to_out ** 2) + np.mean(to_orig ** 2)), float(np.sqrt(np.mean(np.degrees(np.arccos(dots)) ** 2)))
+    scores = (float(np.mean(to_out ** 2) + np.mean(to_orig ** 2)), float(np.sqrt(np.mean(np.degrees(np.arccos(dots)) ** 2))))
+    return scores + (chamfer_vertices(sample["original"], mesh),) if sample["vertex"] else scores
 
 
 def relative(sample, scores):
-    """Mean of the Chamfer ratio and the angle ratio to the method without a network. Below 1 is better."""
-    (chamfer, angle), (chamfer0, angle0) = scores, sample["base"]
-    return 0.5 * ((chamfer + CHAMFER_EPS) / (chamfer0 + CHAMFER_EPS) + (angle + ANGLE_EPS) / (angle0 + ANGLE_EPS))
+    """Mean of the ratios of the proxy metrics to the method without a network. Below 1 is better."""
+    eps = (CHAMFER_EPS, ANGLE_EPS, VERTEX_EPS)[:len(scores)]
+    return float(np.mean([(x + e) / (x0 + e) for x, x0, e in zip(scores, sample["base"], eps)]))
 
 
 def predict(net, sample):
@@ -164,7 +167,8 @@ _WORKER = {}
 def _init_worker(root, names, settings):
     torch.set_num_threads(1)
     index = {row["name"]: row for row in prepare(root)}
-    _WORKER["samples"] = {name: load_sample(root, index[name], settings["invariant"]) for name in names}
+    _WORKER["samples"] = {name: load_sample(root, index[name], settings["invariant"], settings["vertex_chamfer"])
+                          for name in names}
     _WORKER["net"] = WeightNet(feature_count(settings["invariant"]), settings["hidden"], settings["layers"])
 
 
@@ -176,15 +180,19 @@ def _fitness(task):
 
 
 def train_es(codename, root, out, generations=400, population=32, sigma=0.05, lr=0.02, batch=8, hidden=16, layers=2,
-             invariant=False, eval_every=20, deadline_hours=None, workers=None, seed=0, final_names=None):
-    """OpenAI-ES with antithetic pairs, rank shaping and Adam. The best tune score selects the parameters."""
+             invariant=False, vertex_chamfer=False, eval_every=20, deadline_hours=None, workers=None, seed=0,
+             final_names=None):
+    """OpenAI-ES with antithetic pairs, rank shaping and Adam. The best tune score selects the parameters.
+
+    batch=None uses all train meshes in each generation, so the score of a generation has less noise.
+    """
     start = time.time()
     out = Path(out) / codename
     out.mkdir(parents=True, exist_ok=True)
     index = prepare(root)
     tune = sorted(tune_names(index))
     train = sorted(r["name"] for r in index if r["split"] == "train" and r["name"] not in tune)
-    settings = dict(invariant=invariant, hidden=hidden, layers=layers)
+    settings = dict(invariant=invariant, hidden=hidden, layers=layers, vertex_chamfer=vertex_chamfer)
     config = dict(codename=codename, generations=generations, population=population, sigma=sigma, lr=lr, batch=batch,
                   seed=seed, **settings)
     (out / "config.json").write_text(json.dumps(config, indent=2))
@@ -209,7 +217,7 @@ def train_es(codename, root, out, generations=400, population=32, sigma=0.05, lr
                 print(f"{codename} gen {generation} tune {score:.4f} best {best[0]:.4f} ({history[-1]['minutes']:.1f} min)", flush=True)
             if generation == generations or (deadline_hours and time.time() - start > deadline_hours * 3600):
                 break
-            names = list(rng.choice(train, batch, replace=False))
+            names = train if batch is None else list(rng.choice(train, batch, replace=False))
             eps = rng.standard_normal((half, theta.size))
             candidates = np.concatenate([theta + sigma * eps, theta - sigma * eps]).astype(np.float32)
             scores = np.array(pool.map(_fitness, [(c, names) for c in candidates]))

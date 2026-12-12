@@ -22,6 +22,7 @@
 | 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. Result (best tune score): `enc-v5a` 0.893, `enc-v5b` 0.856. 27 min. | complete |
 | 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | done: 0.873, 0.868 |
 | 2026-12-12 | enc-v6ab | [sigk-p4-enc-v6ab](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v6ab) | `final-v1a` with one change: `enc-v6a` (`w_flat=0.01`), `enc-v6b` (`w_flat=0.05`). | done: 0.883, 0.997 |
+| 2026-12-12 | orig-v2ab | [sigk-p4-orig-v2ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v2ab) | Network on the original mesh, more stable ES (all 30 train meshes in each generation, lr 0.01, 300 generations, deadline 2 h for each run): `orig-v2a` (base), `orig-v2b` (Chamfer on vertices in the fitness). | running |
 | 2026-12-12 | orig-v1ab | [sigk-p4-orig-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v1ab) | Network on the original mesh (`simplify.py`), CPU, ES with 500 generations, deadline 2 h for each run: `orig-v1a` (base: all features), `orig-v1b` (invariant features). | done |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -372,3 +373,8 @@ Rules to keep (the same as for the current method):
   - The subdivision of A+ adds new vertices. On `desk_0255`, the vertex form increases from 0.95 to 8.05, but the surface form decreases from 243 to 132.
 - Change `task_table` in `figures.py`: it accepts a list of methods and shows both forms of the Chamfer distance. Make the tables `table-final-aplus.md`, `table-final-b.md` and the new `table-meshlab.md`.
 - Change `SUMMARY.md`: two solutions (A+ and MeshLab with the network), the vertex form as the main Chamfer distance, and the surface form as a second column.
+- Add two options to `train_es` in `simplify.py`:
+  - `batch=None`: each generation uses all 30 train meshes. The ES training of `orig-v1ab` was not stable, and the random batch of 8 meshes adds noise.
+  - `vertex_chamfer=True`: the fitness adds the ratio of the Chamfer distance on vertices, the main form of the report.
+- Local smoke test (population 32, all train meshes, 4 workers): approximately 18 s for each generation. Equal weights give the relative score 1.0.
+- Add the job `orig-v2ab` (CPU, account `mikoajrowicki`). Select the variant with the task metrics on the tune meshes, because the two fitness forms have different scales. Do the final evaluation also locally (see the platform differences of `orig-v1a`).
