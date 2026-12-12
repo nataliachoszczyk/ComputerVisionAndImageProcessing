@@ -227,3 +227,6 @@ Steps:
   - 40000 steps, 128 hidden units and 16 codes do not improve the score. 16 codes make the stored file larger. 8 codes are the best compromise.
   - 32 original points and `angle90both` give small gains in the range of the noise, but they cost nothing.
 - Start `final-v1`: the final configuration with seeds 0 and 1.
+- Add to `figures.py`: `task_table` (the table of the task: a QEM 10% row and a network row for each test mesh, with mean and median) and `make_report` (final evaluation, table, renders of the 10 test meshes, quality against the compression ratio).
+- Change `final_evaluation`: if the guard does not use the network, the output is the stored mesh without the subdivision. The subdivision alone does not change the shape, so it only makes the file larger.
+- Test of `make_report` with `enc-v3f` (3.5 min on the local CPU). Test meshes against QEM 10%: mean Chamfer 255 against 293, median 34.4 against 31.8, mean RMSE angle 59.1 against 57.2. The network is better on `desk_0255` (Chamfer 243 to 138) and `table_0490` (2293 to 1500), but worse on `night_stand_0276` and `toilet_0393`: their 2.5% base meshes have fewer faces than QEM 10%. The renders show folds on the flat walls of the network output.

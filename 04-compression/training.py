@@ -329,10 +329,13 @@ def final_evaluation(run, root, device="cpu", orient=True, guard=True, names=Non
             stored = folder / f"{row['name']}.stored.ply" if code is not None else sample["stored_path"]
             used = True
             if guard:
-                plain = score(sample, torch.zeros_like(displacement), None, folder / "plain")
+                # Without the network, the subdivision does not change the shape. Thus the output is the stored mesh.
+                plain_path = folder / "plain" / f"{row['name']}.ply"
+                save_ply(sample["coarse"], plain_path)
+                plain = evaluate(sample["original_path"], plain_path)
                 used = relative([scores], [plain])[0] < 1
                 if not used:
-                    scores, stored = plain, sample["stored_path"]
+                    scores, stored = plain, plain_path
                 # The decision byte: the stored file grows by 1 byte.
                 scores["ratio_stored"] = os.path.getsize(sample["original_path"]) / (os.path.getsize(stored) + 1)
             split = "tune" if row["name"] in tune else row["split"]

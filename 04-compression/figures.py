@@ -69,8 +69,51 @@ def rate_distortion(curve, points, out, split="test"):
     plt.close(fig)
 
 
+def task_table(final_csv, baselines_csv, out_md):
+    """The table of the task: for each test mesh a row of decimate_mesh (QEM 10%) and a row of the network."""
+    final = pd.read_csv(final_csv)
+    final = final[final.split == "test"].set_index("name")
+    qem = pd.read_csv(baselines_csv)
+    qem = qem[(qem.method == "qem10") & (qem.split == "test")].set_index("name")
+    lines = ["| Mesh | Faces | Compression ratio (file) | Compression ratio (stored) | Chamfer | RMSE angle (deg) |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for name in final.index:
+        q, n = qem.loc[name], final.loc[name]
+        lines.append(f"| {name}_qem10 | {q.faces} | {q.ratio:.2f} | {q.ratio:.2f} | {q.chamfer:.2f} | {q.rmse_angle_deg:.2f} |")
+        lines.append(f"| {name}_net | {n.faces} | {n.ratio:.2f} | {n.ratio_stored:.2f} | {n.chamfer:.2f} | {n.rmse_angle_deg:.2f} |")
+    columns = ["faces", "ratio", "ratio_stored", "chamfer", "rmse_angle_deg"]
+    qem = qem.loc[final.index].assign(ratio_stored=qem.ratio)
+    for label, frame in [("QEM 10%", qem), ("network", final)]:
+        for statistic in ("mean", "median"):
+            agg = frame[columns].agg(statistic)
+            lines.append(f"| **{statistic} {label}** | {agg.faces:.0f} | {agg.ratio:.2f} | {agg.ratio_stored:.2f} "
+                         f"| {agg.chamfer:.2f} | {agg.rmse_angle_deg:.2f} |")
+    Path(out_md).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def make_report(run, root, out, curve_csv, baselines_csv):
+    """All results of the report for one trained run: final scores, the table of the task and the figures."""
+    from training import final_evaluation
+
+    run, root, out = Path(run), Path(root), Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    final_csv = run / "final.csv"
+    if not final_csv.exists():
+        final_evaluation(run, root, orient=True, guard=True)
+    task_table(final_csv, baselines_csv, out / "table.md")
+    final = pd.read_csv(final_csv)
+    names = sorted(final[final.split == "test"].name)
+    meshes = root / "meshes"
+    columns = ["original", "QEM 10% (task)", "stored base (QEM 2.5%)", "network output"]
+    for k, part in enumerate([names[:5], names[5:]]):
+        mesh_grid([(n, [meshes / n / "original.ply", meshes / n / "qem10.ply", meshes / n / "qem025.ply",
+                        run / "final" / f"{n}.ply" if final.set_index("name").used_network[n] else run / "final" / "plain" / f"{n}.ply"])
+                   for n in part], columns, out / f"test-meshes-{k + 1}.png")
+    rate_distortion(curve_csv, {"network (stored file)": (final_csv, "ratio_stored"),
+                                "network (output file)": (final_csv, "ratio")}, out / "rate-distortion.png")
+
+
 if __name__ == "__main__":
-    root = Path("data/meshes")
-    names = ["chair_0984", "table_0490", "toilet_0393"]
-    mesh_grid([(n, [root / n / "original.ply", root / n / "qem10.ply", root / n / "qem025.ply"]) for n in names],
-              ["original", "QEM 10%", "QEM 2.5%"], "C:/Users/Mikolaj/AppData/Local/Temp/claude/s/873532430591/scratchpad/grid.png")
+    import sys
+
+    make_report(sys.argv[1], "data", sys.argv[2], "results/qem-curve/qem-curve.csv", "results/baselines/baselines.csv")
