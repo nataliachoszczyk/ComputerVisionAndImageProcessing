@@ -52,6 +52,32 @@ Steps:
 5. Evaluation: the table of the task for the 10 test meshes, renders and error maps.
 6. Report (`SUMMARY.md`), README, pull request.
 
+## Open idea: the network gets the original mesh
+
+Status: not started (idea of 2026-12-12). A new chat can do this work. Read `SUMMARY.md` and this file first.
+
+The goal: test the approach (a) of the first discussion. The input of the network is the original mesh, not the QEM mesh. The network itself makes the compressed mesh. The current method (`enc-v4b`) is different: `decimate_mesh` makes the base mesh, and the network only refines it. Its encoder sees only 16 original points near each vertex.
+
+The task requires a comparison with `decimate_mesh`. Thus the table must have three rows for each test mesh, if possible:
+
+1. `<name>_qem10`: `decimate_mesh` (in `results/baselines/baselines.csv`).
+2. `<name>_net`: the current method (`enc-v4b`, mode A+).
+3. `<name>_orig`: the new network on the original mesh.
+
+Possible methods (choose one, test the simplest first):
+
+- Learned simplification: a network on the original mesh gives an importance value for each vertex or edge. A simplification step uses these values (for example, a weighted collapse order) to reach the face count of QEM 10%. The output is a normal mesh, so all metrics stay the same. Risk: `fast-simplification` has no weights, so the collapse step needs own code.
+- Neural field for each mesh: fit a small MLP to the distance field of one original mesh, store the quantized weights, extract the surface with marching cubes. No generalization is necessary, so 40 train meshes are not a limit. Risks: ModelNet meshes are often not watertight (use an unsigned distance or the winding number). The extracted surface has many faces, so it needs QEM after the extraction. The compression ratio uses the size of the stored weights.
+- Autoencoder with a template: an encoder on points of the original gives a latent code, and a decoder deforms a fixed template mesh (AtlasNet). Risk: 30 train meshes are too few. Rounds 1 and 2 showed that a decoder without information from the original memorizes the train meshes.
+
+Rules to keep (the same as for the current method):
+
+- Use the same data, normalization, metrics and seeds: `data.py`, `metrics.py` (`evaluate`, `chamfer`, `compute_normal_error`).
+- Select all settings on the 10 tune meshes (`tune_names` in `training.py`). Do not use the test meshes for a decision.
+- Give the compression ratio of the file that the decoder needs (stored file), next to the ratio of the output file.
+- Compare at the same compression ratio with the QEM curve (`results/qem-curve/qem-curve.csv`).
+- Run the training on Kaggle (new jobs in `jobs/`, new codenames, for example `orig-v1ab`). Record each job in the table "Jobs".
+
 ## Log
 
 ### 2026-12-11
@@ -280,3 +306,4 @@ Steps:
 
   The network is used on `desk_0255` and `toilet_0393`. On the QEM curve at the ratio 5.26, QEM gives approximately 289 (Chamfer) and 55.8 (angle). Thus A+ is better than QEM at the same file size in the two metrics.
 - Update `SUMMARY.md` with the results of `enc-v4b` and the round 6.
+- Add the section "Open idea: the network gets the original mesh" for a later test. No implementation.
