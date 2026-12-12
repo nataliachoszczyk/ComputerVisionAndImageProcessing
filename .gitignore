@@ -19,3 +19,5 @@ CLAUDE.local.md
 *.npz
 *.log
 output/
+# Output meshes of the runs: only on Kaggle and in local runs, not in git.
+04-compression/results/**/*.ply
