@@ -19,6 +19,7 @@
 | 2026-12-12 | enc-v4ab | [sigk-p4-enc-v4ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ab) | Round 4 base: `enc-v3f` (8 codes) with 40000 steps, deadline 1.5 h. `enc-v4a` (A), `enc-v4b` (B). | running |
 | 2026-12-12 | enc-v4cd | [sigk-p4-enc-v4cd](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v4cd) | `enc-v4b` with one change: `enc-v4c` (16 codes), `enc-v4d` (128 hidden units). | running |
 | 2026-12-12 | enc-v4ef | [sigk-p4-enc-v4ef](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ef) | `enc-v4b` with one change: `enc-v4e` (32 original points for each vertex), `enc-v4f` (seed 1). | running |
+| 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. | running |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -200,3 +201,5 @@ Steps:
 - Add `qem_curve` to `metrics.py`: the QEM of the task at the ratios 2.5%, 5%, 10%, 20%, 30% and 50%. Results: `results/qem-curve/qem-curve.csv`. On the tune meshes, QEM 5% has the stored ratio 6.82, Chamfer 1.126 and angle 1.091 of QEM 10%. Thus `enc-v3f` (ratio 7.02) has a better Chamfer distance than QEM at the same size, but a worse angle.
 - On the test meshes, the mean Chamfer distance of QEM stays at 263 from 20% to 50%. One mesh (`table_0490`) gives most of it, because QEM removes its legs also at 50%. The report must also give the median.
 - Add `figures.py`: renders of meshes with matplotlib (flat shading, |cos| light) and a plot of the quality against the compression ratio.
+- Test of a variant C (QEM 5% with subdivision): on all 10 test meshes, QEM 5% gives the same mesh as QEM 2.5%. Thus variant C is equal to variant B on the test meshes. The change is not kept.
+- Add `normal_loss="angle90both"`: the `angle90` loss also from each output point to its nearest original point. This term punishes output faces with a wrong tilt.

@@ -98,7 +98,8 @@ def loss_terms(sample, displacement, samples, normal_loss="angle"):
     normal_loss "angle": the squared angle (radians) between the normal of each original point and the normal
     of the nearest output point, as in the RMSE angle of the task. "angle90": the same, but an angle above
     90 degrees does not count. Such angles come mostly from thin parts with two opposite walls, and a move
-    of the vertices cannot correct them. "cos": 1 - cos in the two directions.
+    of the vertices cannot correct them. "angle90both": "angle90" in the two directions, so that also each
+    output point has the normal of its nearest original point. "cos": 1 - cos in the two directions.
     """
     vertices = sample["vertices"] + displacement
     triangles = vertices[sample["faces"]]
@@ -117,14 +118,18 @@ def loss_terms(sample, displacement, samples, normal_loss="angle"):
     distance = torch.cdist(points, target) ** 2
     to_target, to_output = distance.min(dim=1), distance.min(dim=0)
     chamfer = to_target.values.mean() + to_output.values.mean()
-    if normal_loss in ("angle", "angle90"):
-        a, b = target_normals, normals[to_output.indices]
-        # atan2 has a finite gradient at 0 and 180 degrees, acos does not.
-        sine = torch.sqrt((torch.linalg.cross(a, b, dim=1) ** 2).sum(1) + 1e-8)
-        angle = torch.atan2(sine, (a * b).sum(1))
-        if normal_loss == "angle90":
-            angle = angle * (angle < torch.pi / 2)
-        normal = (angle ** 2).mean()
+    if normal_loss in ("angle", "angle90", "angle90both"):
+        pairs = [(target_normals, normals[to_output.indices])]
+        if normal_loss == "angle90both":
+            pairs.append((normals, target_normals[to_target.indices]))
+        normal = 0
+        for a, b in pairs:
+            # atan2 has a finite gradient at 0 and 180 degrees, acos does not.
+            sine = torch.sqrt((torch.linalg.cross(a, b, dim=1) ** 2).sum(1) + 1e-8)
+            angle = torch.atan2(sine, (a * b).sum(1))
+            if normal_loss != "angle":
+                angle = angle * (angle < torch.pi / 2)
+            normal = normal + (angle ** 2).mean()
     else:
         normal = (1 - (normals * target_normals[to_target.indices]).sum(1)).mean() \
             + (1 - (target_normals * normals[to_output.indices]).sum(1)).mean()
