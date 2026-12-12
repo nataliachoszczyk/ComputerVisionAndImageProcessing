@@ -30,6 +30,8 @@ trimesh
 fast-simplification
 rtree
 huggingface_hub
+# QEM with per-vertex weights for the network on the original mesh (simplify.py).
+pymeshlab
 
 kaggle==2.2.5
 # kaggle 2.2.5 imports six, but does not declare it.

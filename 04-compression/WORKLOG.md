@@ -22,6 +22,7 @@
 | 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. Result (best tune score): `enc-v5a` 0.893, `enc-v5b` 0.856. 27 min. | complete |
 | 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | done: 0.873, 0.868 |
 | 2026-12-12 | enc-v6ab | [sigk-p4-enc-v6ab](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v6ab) | `final-v1a` with one change: `enc-v6a` (`w_flat=0.01`), `enc-v6b` (`w_flat=0.05`). | done: 0.883, 0.997 |
+| 2026-12-12 | orig-v1ab | [sigk-p4-orig-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v1ab) | Network on the original mesh (`simplify.py`), CPU, ES with 500 generations, deadline 2 h for each run: `orig-v1a` (base: all features), `orig-v1b` (invariant features). | ready |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -54,7 +55,7 @@ Steps:
 
 ## Open idea: the network gets the original mesh
 
-Status: not started (idea of 2026-12-12). A new chat can do this work. Read `SUMMARY.md` and this file first.
+Status: in progress. The method is "learned simplification" (see the log of 2026-12-12, `simplify.py`).
 
 The goal: test the approach (a) of the first discussion. The input of the network is the original mesh, not the QEM mesh. The network itself makes the compressed mesh. The current method (`enc-v4b`) is different: `decimate_mesh` makes the base mesh, and the network only refines it. Its encoder sees only 16 original points near each vertex.
 
@@ -307,3 +308,25 @@ Rules to keep (the same as for the current method):
   The network is used on `desk_0255` and `toilet_0393`. On the QEM curve at the ratio 5.26, QEM gives approximately 289 (Chamfer) and 55.8 (angle). Thus A+ is better than QEM at the same file size in the two metrics.
 - Update `SUMMARY.md` with the results of `enc-v4b` and the round 6.
 - Add the section "Open idea: the network gets the original mesh" for a later test. No implementation.
+- Start the open idea with the method "learned simplification". The user selected it.
+- Test the QEM of MeshLab (`pymeshlab`) without a network on the 10 tune meshes (means / medians):
+
+  | Method | Compression ratio | Chamfer | RMSE angle (deg) |
+  |---|---|---|---|
+  | `decimate_mesh` (QEM of trimesh) | 5.37 / 4.51 | 183.4 / 46.9 | 63.8 / 63.9 |
+  | MeshLab QEM, target 10% | 8.59 / 8.80 | 83.8 / 12.1 | 41.4 / 43.7 |
+  | MeshLab QEM, face count of `decimate_mesh` | 5.40 / 4.57 | 115.5 / 8.7 | 34.0 / 34.9 |
+
+  - MeshLab reaches the target of 10%. The QEM of trimesh stops early on many meshes.
+  - At the same face count, MeshLab has a much smaller error. This gain does not come from a network.
+  - Thus the network must be compared with MeshLab without weights. The report must give three rows: `decimate_mesh`, MeshLab without a network, MeshLab with the network.
+- Add `pymeshlab` to `requirements.txt` and install it with uv.
+- Add `simplify.py`:
+  - The pipeline keeps steps 1, 2 and 4 of `decimate_mesh` (cleaning, target of 10%, normalization). Step 3 is the QEM of MeshLab with a weight for each vertex.
+  - `WeightNet`: 2 message passing layers on the original mesh give a value for each vertex. The start is 0 for all vertices (equal weights).
+  - Features: vertex normal, vector to the mean of the neighbours, log mean edge length, spread of the face normals, log degree, boundary flag, log vertex area, log area of the connected part. With `invariant=True`, the two vectors become their length and their dot product.
+  - MeshLab maps the vertex values linearly from their minimum and maximum. With equal values, the division is by 0 and the result is random (score 36 times worse). Two unused anchor vertices with the values -log(100) and log(100) fix the range. Then equal values give the result without weights (score 0.988).
+  - Training: OpenAI-ES with antithetic pairs, rank shaping and Adam (population 32, 8 train meshes for each generation). The fitness is a fast form of the two metrics, as a ratio to MeshLab without weights.
+  - The best tune score selects the parameters. `final_evaluation` gives the task metrics on all meshes for `meshlab10`, `net10` and `net10-guard`. The guard costs 0 bytes, because the stored file is the output mesh.
+- Local tests: 10 generations (population 32) take 0.8 min with 8 workers. The tune score changes from 0.988 to 0.912. Both feature variants do all steps, also the final evaluation.
+- Add the job `orig-v1ab` (CPU, account `mikoajrowicki`). The job first checks that equal values give the result without weights.
