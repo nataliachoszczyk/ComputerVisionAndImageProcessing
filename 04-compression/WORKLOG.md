@@ -22,7 +22,7 @@
 | 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. Result (best tune score): `enc-v5a` 0.893, `enc-v5b` 0.856. 27 min. | complete |
 | 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | done: 0.873, 0.868 |
 | 2026-12-12 | enc-v6ab | [sigk-p4-enc-v6ab](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v6ab) | `final-v1a` with one change: `enc-v6a` (`w_flat=0.01`), `enc-v6b` (`w_flat=0.05`). | done: 0.883, 0.997 |
-| 2026-12-12 | orig-v1ab | [sigk-p4-orig-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v1ab) | Network on the original mesh (`simplify.py`), CPU, ES with 500 generations, deadline 2 h for each run: `orig-v1a` (base: all features), `orig-v1b` (invariant features). | ready |
+| 2026-12-12 | orig-v1ab | [sigk-p4-orig-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v1ab) | Network on the original mesh (`simplify.py`), CPU, ES with 500 generations, deadline 2 h for each run: `orig-v1a` (base: all features), `orig-v1b` (invariant features). | done |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -330,3 +330,21 @@ Rules to keep (the same as for the current method):
   - The best tune score selects the parameters. `final_evaluation` gives the task metrics on all meshes for `meshlab10`, `net10` and `net10-guard`. The guard costs 0 bytes, because the stored file is the output mesh.
 - Local tests: 10 generations (population 32) take 0.8 min with 8 workers. The tune score changes from 0.988 to 0.912. Both feature variants do all steps, also the final evaluation.
 - Add the job `orig-v1ab` (CPU, account `mikoajrowicki`). The job first checks that equal values give the result without weights.
+- The job `orig-v1ab` is complete (2 h 35 min). The outputs are in `results/orig-v1ab/`.
+  - The ES training is not stable. The tune score goes up and down by a large amount between the evaluations.
+  - The best tune score selects the parameters: `orig-v1a` 0.878 (generation 100), `orig-v1b` 0.906 (generation 120). Thus `orig-v1a` is the selected variant.
+  - Means on the 10 tune meshes (Chamfer / RMSE angle in degrees): MeshLab without a network 384.8 / 55.6, `orig-v1a` 132.7 / 47.3, `orig-v1a` with the guard 132.2 / 45.8.
+  - Test means of the selected variant `orig-v1a` (means / medians):
+
+  | Method | Compression ratio | Chamfer | RMSE angle (deg) |
+  |---|---|---|---|
+  | `decimate_mesh` (`qem10`) | 5.48 / 6.09 | 292.6 / 31.8 | 57.2 / 52.2 |
+  | MeshLab QEM without a network | 9.22 / 9.30 | 55.9 / 13.6 | 53.1 / 43.2 |
+  | MeshLab QEM with `orig-v1a` | 9.32 / 9.49 | 51.1 / 20.9 | 53.1 / 49.4 |
+  | MeshLab QEM with `orig-v1a` and the guard | 9.22 / 9.41 | 25.3 / 13.6 | 51.0 / 42.6 |
+
+  - Without the guard, the network is better on some meshes and much worse on others (for example `table_0490`: Chamfer 13.4 becomes 207.0).
+  - With the guard, the network is used on the test meshes where both metrics are better. The largest gain is on `chair_0984` (Chamfer 332.9 becomes 92.0).
+  - `decimate_mesh` stops early on many meshes. Thus it has more faces, a smaller compression ratio and, on some meshes, a smaller error than MeshLab (for example `chair_0984`).
+- Correction of the first MeshLab table (tune meshes): that test did not normalize the output (step 4 of `decimate_mesh`). With the normalization, MeshLab gives the Chamfer 384.8 / 23.2 (mean / median) and the mean angle 55.6. Without it, the same code now gives 167.4 / 15.4 and 44.8. The value 83.8 of the first test is not reproduced. The normalization is a part of the task script, so `simplify.py` keeps it.
+- Add the section "Dodatkowo: sieć na oryginale" to `SUMMARY.md` with the table of four rows. Add `simplify.py` to the list of files.

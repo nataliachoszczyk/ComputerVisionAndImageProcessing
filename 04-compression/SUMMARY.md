@@ -154,6 +154,23 @@ Tryb B daje wyższy stopień kompresji pliku zapisanego (średnio 5.83 zamiast 5
 
 ![Siatki testowe, tryb B (2/2)](results/summary/test-meshes-final-b-2.png)
 
+### Dodatkowo: sieć na oryginale (uproszczenie z wagami)
+
+Osobny eksperyment (`simplify.py`, job `orig-v1ab`). Sieć (2 warstwy przekazywania wiadomości, ok. 2 tys. parametrów) dostaje **oryginalną** siatkę i daje wagę dla każdego wierzchołka. Waga zmienia kolejność zapadania krawędzi w QEM (W08: „priorytet zapadania krawędzi… nauka który fragment wybrać”). Zapisany plik to sama uproszczona siatka, więc wagi nic nie kosztują.
+
+- **Zgodność z poleceniem:** zostają kroki 1, 2 i 4 `decimate_mesh` (czyszczenie, cel 10% ścian, normalizacja do [-1,1]³). Krok 3 (QEM z trimesh) zastępujemy QEM z MeshLab (`pymeshlab`) z wagą dla każdego wierzchołka.
+- **Trening:** zapadanie krawędzi nie jest różniczkowalne, więc sieć uczy się strategią ewolucyjną (OpenAI-ES, 500 generacji, populacja 32). Wariant wybraliśmy na siatkach tune (`orig-v1a`: wynik 0.878, `orig-v1b`: 0.906).
+- **Strażnik:** koder ma oryginał, więc używa wyniku sieci tylko wtedy, gdy ani Chamfer, ani RMSE nie jest gorszy niż bez sieci.
+
+| Metoda (zbiór testowy, średnia / mediana) | Compression ratio | Chamfer | RMSE angle (deg) |
+|---|---:|---:|---:|
+| `decimate_mesh` (QEM 10% z polecenia) | 5.48 / 6.09 | 292.6 / 31.8 | 57.2 / 52.2 |
+| MeshLab QEM bez sieci | 9.22 / 9.30 | 55.9 / 13.6 | 53.1 / 43.2 |
+| MeshLab QEM + sieć | 9.32 / 9.49 | 51.1 / 20.9 | 53.1 / 49.4 |
+| MeshLab QEM + sieć + strażnik | 9.22 / 9.41 | 25.3 / 13.6 | 51.0 / 42.6 |
+
+Większość przewagi nad `decimate_mesh` daje **sam MeshLab**: dochodzi do celu 10% ścian, a QEM z trimesh na wielu siatkach zatrzymuje się wcześniej. Wkład sieci to tylko różnica między dwoma ostatnimi wierszami a wierszem „bez sieci”. Bez strażnika sieć jest niepewna (`table_0490`: Chamfer 13.4 → 207.0). Ze strażnikiem średni Chamfer spada z 55.9 do 25.3, głównie dzięki `chair_0984` (332.9 → 92.0). Trening ES jest niestabilny (wynik tune skacze między 0.88 a 1.35), więc ten wynik traktujemy jako wstępny.
+
 ## 6. Wnioski i ograniczenia
 
 - **Sama siatka po QEM nie wystarcza.** Dekoder bez dodatkowej informacji (rundy 1–2) uczy się siatek treningowych na pamięć i nic nie poprawia. Dopiero kody z kodera (informacja z oryginału, 8 bajtów na wierzchołek) i losowe obroty w treningu dają poprawę na nowych siatkach.
@@ -171,6 +188,7 @@ Tryb B daje wyższy stopień kompresji pliku zapisanego (średnio 5.83 zamiast 5
 | `metrics.py` | stopień kompresji, Chamfer, `compute_normal_error` z polecenia, krzywa QEM |
 | `model.py` | cechy wierzchołków, koder, dekoder |
 | `training.py` | strata, trening, optymalizacja bez sieci, końcowa ewaluacja z orientacją i strażnikiem |
+| `simplify.py` | sieć na oryginale: wagi wierzchołków dla QEM z MeshLab, trening ES, ewaluacja |
 | `figures.py` | tabela z polecenia, rendery, wykres jakości |
 | `jobs/` | joby Kaggle (jeden folder na job) |
 | `results/` | małe wyniki: CSV, JSON |
