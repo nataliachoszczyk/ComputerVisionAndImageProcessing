@@ -12,10 +12,13 @@
 | 2026-12-12 | enc-v2cd | [sigk-p4-enc-v2cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v2cd) | `enc-v2b` with one change: `enc-v2c` (no codes, decoder only), `enc-v2d` (1 code). Result: the same as `enc-v2b`. The start is the best checkpoint. 25 min. | complete |
 | 2026-12-12 | enc-v2ef | [sigk-p4-enc-v2ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v2ef) | `enc-v2b` with one change: `enc-v2e` (4 codes), `enc-v2f` (loss 1 - cos, `w_normal=0.1`). Result: the same as `enc-v2b`. The start is the best checkpoint. 26 min. | complete |
 | 2026-12-12 | enc-v2g-opt | [sigk-p4-enc-v2g-opt](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v2g-opt) | `enc-v2g` (`enc-v2b` with seed 1). `opt-v2a`, `opt-v2b`: direct optimization with the angle loss (upper bound). Result: `enc-v2g` as `enc-v2b`. `opt-v2b` tune: Chamfer 0.33, angle 0.80 of QEM; test: Chamfer 0.58, angle 1.69. 25 min. | complete |
-| 2026-12-12 | enc-v3ab | [sigk-p4-enc-v3ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v3ab) | Round 3 base: 2 codes, no position, random rotations, `angle90` loss (`w_normal=0.05`, `w_smooth=0.1`). `enc-v3a` (A), `enc-v3b` (B). | running |
-| 2026-12-12 | enc-v3cd | [sigk-p4-enc-v3cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v3cd) | `enc-v3b` with one change: `enc-v3c` (no codes), `enc-v3d` (with position). | running |
-| 2026-12-12 | enc-v3ef | [sigk-p4-enc-v3ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3ef) | `enc-v3b` with one change: `enc-v3e` (no rotations), `enc-v3f` (8 codes). | running |
-| 2026-12-12 | enc-v3gh | [sigk-p4-enc-v3gh](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3gh) | `enc-v3b` with one change: `enc-v3g` (`w_normal=0.2`), `enc-v3h` (full `angle` loss). | running |
+| 2026-12-12 | enc-v3ab | [sigk-p4-enc-v3ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v3ab) | Round 3 base: 2 codes, no position, random rotations, `angle90` loss (`w_normal=0.05`, `w_smooth=0.1`). `enc-v3a` (A), `enc-v3b` (B). Result (best tune score / step): `enc-v3a` 1.083 / 1000, `enc-v3b` 0.950 / 10000. 26 min. | complete |
+| 2026-12-12 | enc-v3cd | [sigk-p4-enc-v3cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v3cd) | `enc-v3b` with one change: `enc-v3c` (no codes), `enc-v3d` (with position). Result: `enc-v3c` 0.987 / 4000, `enc-v3d` 0.949 / 7000. 26 min. | complete |
+| 2026-12-12 | enc-v3ef | [sigk-p4-enc-v3ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3ef) | `enc-v3b` with one change: `enc-v3e` (no rotations), `enc-v3f` (8 codes). Result: `enc-v3e` 0.999 / 1000, `enc-v3f` 0.857 / 16000. 26 min. | complete |
+| 2026-12-12 | enc-v3gh | [sigk-p4-enc-v3gh](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3gh) | `enc-v3b` with one change: `enc-v3g` (`w_normal=0.2`), `enc-v3h` (full `angle` loss). Result: `enc-v3g` 0.945 / 12000, `enc-v3h` 1.003 / 17000. 27 min. | complete |
+| 2026-12-12 | enc-v4ab | [sigk-p4-enc-v4ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ab) | Round 4 base: `enc-v3f` (8 codes) with 40000 steps, deadline 1.5 h. `enc-v4a` (A), `enc-v4b` (B). | running |
+| 2026-12-12 | enc-v4cd | [sigk-p4-enc-v4cd](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v4cd) | `enc-v4b` with one change: `enc-v4c` (16 codes), `enc-v4d` (128 hidden units). | running |
+| 2026-12-12 | enc-v4ef | [sigk-p4-enc-v4ef](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ef) | `enc-v4b` with one change: `enc-v4e` (32 original points for each vertex), `enc-v4f` (seed 1). | running |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -163,3 +166,22 @@ Steps:
   - `augment`: a random rotation of each train mesh in each step (positions, normals, original points, encoder context, vector features). Without position features, the decoder then cannot identify a train mesh.
   - `normal_loss="angle90"`: an angle above 90 degrees does not count in the loss.
   - Check: the loss of a rotated mesh is equal to the loss of the mesh, in the range of the sampling noise. Local smoke test of the new path on 8 meshes: no errors.
+- Result of round 3 (best checkpoint on the 10 tune meshes, ratios to the mesh without a network, below 1 is better):
+
+  | Codename | Change to `enc-v3b` | Chamfer | Angle | Score |
+  |---|---|---|---|---|
+  | `enc-v3b` | base: B, 2 codes, no position, rotations, `angle90` | 0.919 | 0.980 | 0.950 |
+  | `enc-v3c` | no codes | 0.968 | 1.007 | 0.987 |
+  | `enc-v3d` | with position | 0.918 | 0.978 | 0.949 |
+  | `enc-v3e` | no rotations | 0.984 | 1.014 | 0.999 |
+  | `enc-v3f` | 8 codes | 0.782 | 0.932 | **0.857** |
+  | `enc-v3g` | `w_normal=0.2` | 0.922 | 0.967 | 0.945 |
+  | `enc-v3h` | full `angle` loss | 1.010 | 0.996 | 1.003 |
+  | `enc-v3a` | variant A | 0.994 | 1.173 | 1.083 |
+
+  - For the first time, the network improves the tune meshes. The rotations and the `angle90` loss are necessary: without one of them, the score is approximately 1.
+  - The codes help, and more codes help more: 0 codes 0.987, 2 codes 0.950, 8 codes 0.857.
+  - The position features do not change the result. `w_normal=0.2` gives the same score as 0.05.
+  - Variant A does not improve QEM: QEM already puts its vertices at good positions, and each move makes the angle worse.
+  - `enc-v3f` compared with QEM 10% (the baseline of the task) on the tune meshes: stored ratio 6.98 against 5.37 (a 23% smaller file), Chamfer median 0.88, but RMSE angle 1.21 of QEM 10%.
+- Add the option `context_points` (the number of original points for each vertex in the encoder).

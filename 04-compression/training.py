@@ -16,7 +16,6 @@ from metrics import evaluate
 from model import Encoder, MeshNet, edge_index, feature_count, spread_to_vertices, vertex_features
 
 POOL = 30000  # surface points of the original for the loss and for the encoder
-CONTEXT = 16  # nearest original points of each vertex for the encoder
 
 
 def tune_names(index):
@@ -47,7 +46,7 @@ def parents_of(coarse, fine):
     return parents, weights
 
 
-def load_sample(root, row, variant, use_position, device):
+def load_sample(root, row, variant, use_position, device, context_points=16):
     """The input mesh of one variant with its features, and points of the original surface for the loss and the encoder."""
     folder = Path(root) / "meshes" / row["name"]
     if variant == "a":
@@ -61,7 +60,7 @@ def load_sample(root, row, variant, use_position, device):
     original = load_ply(folder / "original.ply")
     points, face_index = trimesh.sample.sample_surface(original, POOL, seed=0)
     normals = original.face_normals[face_index]
-    _, near = cKDTree(points).query(base.vertices, CONTEXT)
+    _, near = cKDTree(points).query(base.vertices, context_points)
     context = np.concatenate([points[near] - base.vertices[:, None], normals[near]], axis=2)
     as_tensor = lambda x, dtype=torch.float32: torch.as_tensor(np.asarray(x), dtype=dtype, device=device)
     return dict(
@@ -165,9 +164,9 @@ def write_csv(rows, path):
 
 
 def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", code_size=2, use_position=True,
-                   layers=3, hidden=64, max_step=0.1, normal_loss="angle", w_normal=0.05, w_smooth=1.0, augment=False, steps=20000,
-                   batch=4, samples=4096, lr=1e-3, eval_every=1000, opt_steps=2000, seed=0, deadline_hours=None,
-                   names=None):
+                   layers=3, hidden=64, max_step=0.1, normal_loss="angle", w_normal=0.05, w_smooth=1.0,
+                   augment=False, context_points=16, steps=20000, batch=4, samples=4096, lr=1e-3, eval_every=1000,
+                   opt_steps=2000, seed=0, deadline_hours=None, names=None):
     """Train (or optimize), select the best checkpoint on the tune meshes, and score all meshes.
 
     code_size 0 gives only the decoder (no stored codes).
@@ -185,7 +184,7 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
     split = {row["name"]: "tune" if row["name"] in tune else row["split"] for row in index}
     samples_by_split = {}
     for row in index:
-        samples_by_split.setdefault(split[row["name"]], []).append(load_sample(root, row, variant, use_position, device))
+        samples_by_split.setdefault(split[row["name"]], []).append(load_sample(root, row, variant, use_position, device, context_points))
     train, tune_set = samples_by_split.get("train", []), samples_by_split.get("tune", [])
     print(f"{codename}: {len(train)} train, {len(tune_set)} tune, data {time.time() - start:.0f} s", flush=True)
     weigh = lambda terms: terms[0] + w_normal * terms[1] + w_smooth * terms[2]
