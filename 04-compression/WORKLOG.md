@@ -233,3 +233,4 @@ Steps:
 - Test of `make_report` with `enc-v3f` (3.5 min on the local CPU). Test meshes against QEM 10%: mean Chamfer 255 against 293, median 34.4 against 31.8, mean RMSE angle 59.1 against 57.2. The network is better on `desk_0255` (Chamfer 243 to 138) and `table_0490` (2293 to 1500), but worse on `night_stand_0276` and `toilet_0393`: their 2.5% base meshes have fewer faces than QEM 10%. The renders show folds on the flat walls of the network output.
 - Add the flatness loss (`w_flat`): two adjacent output faces must not bend more than in the input mesh. The loss is the decrease of the cosine of their normals. It is 0 for the input mesh. Its aim is to remove the folds on the flat walls.
 - Start `enc-v6ab`. `final-v1` and `enc-v4ab` wait in the queue: Kaggle gives no free T4 GPUs at the moment.
+- Add the first version of the report `SUMMARY.md` (in Polish, as in project 3). The final results come after `final-v1`.
