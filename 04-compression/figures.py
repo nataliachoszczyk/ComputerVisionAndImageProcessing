@@ -69,25 +69,28 @@ def rate_distortion(curve, points, out, split="test"):
     plt.close(fig)
 
 
-def task_table(final_csv, baselines_csv, out_md):
-    """The table of the task: for each test mesh a row of decimate_mesh (QEM 10%) and a row of the network."""
-    final = pd.read_csv(final_csv)
-    final = final[final.split == "test"].set_index("name")
-    qem = pd.read_csv(baselines_csv)
-    qem = qem[(qem.method == "qem10") & (qem.split == "test")].set_index("name")
-    lines = ["| Mesh | Faces | Compression ratio (file) | Compression ratio (stored) | Chamfer | RMSE angle (deg) |",
-             "|---|---:|---:|---:|---:|---:|"]
-    for name in final.index:
-        q, n = qem.loc[name], final.loc[name]
-        lines.append(f"| {name}_qem10 | {q.faces} | {q.ratio:.2f} | {q.ratio:.2f} | {q.chamfer:.2f} | {q.rmse_angle_deg:.2f} |")
-        lines.append(f"| {name}_net | {n.faces} | {n.ratio:.2f} | {n.ratio_stored:.2f} | {n.chamfer:.2f} | {n.rmse_angle_deg:.2f} |")
-    columns = ["faces", "ratio", "ratio_stored", "chamfer", "rmse_angle_deg"]
-    qem = qem.loc[final.index].assign(ratio_stored=qem.ratio)
-    for label, frame in [("QEM 10%", qem), ("network", final)]:
-        for statistic in ("mean", "median"):
-            agg = frame[columns].agg(statistic)
-            lines.append(f"| **{statistic} {label}** | {agg.faces:.0f} | {agg.ratio:.2f} | {agg.ratio_stored:.2f} "
-                         f"| {agg.chamfer:.2f} | {agg.rmse_angle_deg:.2f} |")
+def test_rows(csv_path, method=None):
+    """The test rows of one result file, with one row for each mesh."""
+    frame = pd.read_csv(csv_path)
+    frame = frame[frame.split == "test"] if "split" in frame else frame
+    if method:
+        frame = frame[frame.method == method]
+    return frame.set_index("name").sort_index()
+
+
+def task_table(methods, out_md):
+    """The table of the task. methods: list of (row suffix, label of the summary rows, test rows of the method).
+    The first method is decimate_mesh. Chamfer (vertices) is the main form; Chamfer (surface) uses 10000 samples."""
+    columns = ["faces", "ratio", "ratio_stored", "chamfer_vertices", "chamfer", "rmse_angle_deg"]
+    frames = [(suffix, label, frame.assign(ratio_stored=frame.get("ratio_stored", frame.ratio))[columns])
+              for suffix, label, frame in methods]
+    lines = ["| Mesh | Faces | Compression ratio (file) | Compression ratio (stored) | Chamfer (vertices) "
+             "| Chamfer (surface) | RMSE angle (deg) |", "|---|---:|---:|---:|---:|---:|---:|"]
+    cells = lambda v: f"{v.faces:.0f} | {v.ratio:.2f} | {v.ratio_stored:.2f} | {v.chamfer_vertices:.2f} | {v.chamfer:.2f} | {v.rmse_angle_deg:.2f}"
+    for name in frames[0][2].index:
+        lines += [f"| {name}_{suffix} | {cells(frame.loc[name])} |" for suffix, _, frame in frames]
+    for statistic in ("mean", "median"):
+        lines += [f"| **{statistic} {label}** | {cells(frame.agg(statistic))} |" for _, label, frame in frames]
     Path(out_md).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -105,7 +108,8 @@ def make_report(run, root, out, curve_csv, baselines_csv, modes=(("a+", "A+"), (
         final_csv = run / f"{tag}.csv"
         if not final_csv.exists():
             final_evaluation(run, root, orient=True, guard=True, tag=tag, variant=variant)
-        task_table(final_csv, baselines_csv, out / f"table-{tag}.md")
+        task_table([("qem10", "QEM 10%", test_rows(baselines_csv, "qem10")), ("net", "network", test_rows(final_csv))],
+                   out / f"table-{tag}.md")
         final = pd.read_csv(final_csv).set_index("name")
         names = sorted(final[final.split == "test"].index)
         stored = "qem025.ply" if variant == "b" else "qem10.ply"

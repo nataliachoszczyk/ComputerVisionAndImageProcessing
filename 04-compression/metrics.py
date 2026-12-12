@@ -28,6 +28,28 @@ def chamfer(mesh_a, mesh_b, samples=SAMPLES, seed=SEED):
     return float(np.sum(a_to_b ** 2) + np.sum(b_to_a ** 2))
 
 
+def chamfer_vertices(mesh_a, mesh_b):
+    """The formula of lecture W07, slide 26, on all vertices of the two meshes, without sampling (the choice of the lecturer)."""
+    a, b = np.asarray(mesh_a.vertices), np.asarray(mesh_b.vertices)
+    a_to_b, _ = cKDTree(b).query(a)
+    b_to_a, _ = cKDTree(a).query(b)
+    return float(np.sum(a_to_b ** 2) + np.sum(b_to_a ** 2))
+
+
+def add_vertex_chamfer(csv_path, output_of, root="data"):
+    """Add the column chamfer_vertices to a result file. output_of(row) gives the path of the output mesh."""
+    import pandas as pd
+
+    from data import load_ply
+
+    frame = pd.read_csv(csv_path)
+    frame["chamfer_vertices"] = [
+        chamfer_vertices(load_ply(Path(root) / "meshes" / row["name"] / "original.ply"), load_ply(output_of(row)))
+        for _, row in frame.iterrows()]
+    frame.to_csv(csv_path, index=False)
+    return frame
+
+
 def compute_normal_error(mesh_orig, mesh_comp, num_samples=10000):
     """The code of the task, without changes."""
     # Sample strictly inside faces
@@ -69,6 +91,7 @@ def evaluate(original_path, output_path, stored_path=None):
         ratio=compression_ratio(original_path, output_path),
         ratio_stored=compression_ratio(original_path, stored_path or output_path),
         chamfer=chamfer(original, output),
+        chamfer_vertices=chamfer_vertices(original, output),
         rmse_angle_deg=normals["rmse_angle_deg"],
         mean_angle_deg=normals["mean_angle_deg"],
     )

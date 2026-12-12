@@ -353,3 +353,22 @@ Rules to keep (the same as for the current method):
   - `desk_0255`: Chamfer 25.0 on Kaggle, 210.6 locally. `table_0490`: 207.0 on Kaggle, 114.5 locally. The local outputs do not change between runs.
   - Local test means with the guard: Chamfer 31.7 (Kaggle 25.3), RMSE angle 52.1 (Kaggle 51.0). The guard rejects the network on `desk_0255` locally.
   - The renders use the local guard. `SUMMARY.md` gives both results.
+- The lecturer answered two questions of the user:
+  - `decimate_mesh` is only the baseline. A method does not have to use it. Thus the MeshLab variant (`orig-v1a`) is a full solution.
+  - The Chamfer distance can use all points. We use all vertices of the two meshes as the main form.
+- Add `chamfer_vertices` and `add_vertex_chamfer` to `metrics.py`. `evaluate` gives both forms of the Chamfer distance.
+- Add the column `chamfer_vertices` to `baselines.csv`, `final-aplus.csv` and `final-b.csv` of `enc-v4b`, and `final-local.csv` of `orig-v1a`. The old columns do not change.
+- Test means / medians of the Chamfer distance on vertices:
+
+  | Method | Chamfer (vertices) |
+  |---|---|
+  | `decimate_mesh` | 27.85 / 10.12 |
+  | A+ (`enc-v4b`) | 28.25 / 9.05 |
+  | mode B (`enc-v4b`) | 77.99 / 11.87 |
+  | MeshLab QEM without a network | 11.87 / 10.37 |
+  | MeshLab QEM with `orig-v1a` and the guard (local) | 11.03 / 8.10 |
+
+  - The vertex form gives a good value to a mesh that keeps the original vertices. `decimate_mesh` often stops early, so it keeps many original vertices (`bathtub_0154`: 0.01).
+  - The subdivision of A+ adds new vertices. On `desk_0255`, the vertex form increases from 0.95 to 8.05, but the surface form decreases from 243 to 132.
+- Change `task_table` in `figures.py`: it accepts a list of methods and shows both forms of the Chamfer distance. Make the tables `table-final-aplus.md`, `table-final-b.md` and the new `table-meshlab.md`.
+- Change `SUMMARY.md`: two solutions (A+ and MeshLab with the network), the vertex form as the main Chamfer distance, and the surface form as a second column.
