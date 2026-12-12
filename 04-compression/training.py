@@ -9,6 +9,7 @@ import numpy as np
 import torch
 import trimesh
 from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation
 
 from data import load_ply, prepare, save_ply, save_stored, subdivide
 from metrics import evaluate
@@ -76,7 +77,9 @@ def loss_terms(sample, displacement, samples, normal_loss="angle"):
     """Chamfer distance, normal error and smoothness, with points sampled on the current output surface.
 
     normal_loss "angle": the squared angle (radians) between the normal of each original point and the normal
-    of the nearest output point, as in the RMSE angle of the task. "cos": 1 - cos in the two directions.
+    of the nearest output point, as in the RMSE angle of the task. "angle90": the same, but an angle above
+    90 degrees does not count. Such angles come mostly from thin parts with two opposite walls, and a move
+    of the vertices cannot correct them. "cos": 1 - cos in the two directions.
     """
     vertices = sample["vertices"] + displacement
     triangles = vertices[sample["faces"]]
@@ -95,17 +98,41 @@ def loss_terms(sample, displacement, samples, normal_loss="angle"):
     distance = torch.cdist(points, target) ** 2
     to_target, to_output = distance.min(dim=1), distance.min(dim=0)
     chamfer = to_target.values.mean() + to_output.values.mean()
-    if normal_loss == "angle":
+    if normal_loss in ("angle", "angle90"):
         a, b = target_normals, normals[to_output.indices]
         # atan2 has a finite gradient at 0 and 180 degrees, acos does not.
         sine = torch.sqrt((torch.linalg.cross(a, b, dim=1) ** 2).sum(1) + 1e-8)
-        normal = (torch.atan2(sine, (a * b).sum(1)) ** 2).mean()
+        angle = torch.atan2(sine, (a * b).sum(1))
+        if normal_loss == "angle90":
+            angle = angle * (angle < torch.pi / 2)
+        normal = (angle ** 2).mean()
     else:
         normal = (1 - (normals * target_normals[to_target.indices]).sum(1)).mean() \
             + (1 - (target_normals * normals[to_output.indices]).sum(1)).mean()
     edges = sample["edges"]
     smooth = ((displacement[edges[0]] - displacement[edges[1]]) ** 2).sum(1).mean()
     return chamfer, normal, smooth
+
+
+def rotate(sample, use_position, rng):
+    """A copy of a sample with a random rotation of all positions and vectors (augmentation).
+
+    The positions and the normals of the mesh then do not identify a train mesh.
+    """
+    rotation = torch.as_tensor(Rotation.random(random_state=rng).as_matrix(), dtype=torch.float32, device=sample["vertices"].device)
+    out = dict(sample)
+    out["vertices"] = sample["vertices"] @ rotation.T
+    out["points"] = sample["points"] @ rotation.T
+    out["normals"] = sample["normals"] @ rotation.T
+    context = sample["context"]
+    out["context"] = torch.cat([context[..., :3] @ rotation.T, context[..., 3:] @ rotation.T], dim=-1)
+    # The vector features: position (optional), vertex normal, vector to the mean of the neighbours.
+    vectors = 3 if use_position else 2
+    features = sample["features"].clone()
+    for k in range(vectors):
+        features[:, 3 * k:3 * k + 3] = features[:, 3 * k:3 * k + 3] @ rotation.T
+    out["features"] = features
+    return out
 
 
 def score(sample, displacement, code, folder):
@@ -138,7 +165,7 @@ def write_csv(rows, path):
 
 
 def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", code_size=2, use_position=True,
-                   layers=3, hidden=64, max_step=0.1, normal_loss="angle", w_normal=0.05, w_smooth=1.0, steps=20000,
+                   layers=3, hidden=64, max_step=0.1, normal_loss="angle", w_normal=0.05, w_smooth=1.0, augment=False, steps=20000,
                    batch=4, samples=4096, lr=1e-3, eval_every=1000, opt_steps=2000, seed=0, deadline_hours=None,
                    names=None):
     """Train (or optimize), select the best checkpoint on the tune meshes, and score all meshes.
@@ -203,8 +230,10 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
         running = np.zeros(3)
         for step in range(1, steps + 1):
             optimizer.zero_grad()
-            for i in np.random.default_rng(seed + step).choice(len(train), batch):
-                terms = loss_terms(train[i], predict(train[i])[0], samples, normal_loss)
+            rng = np.random.default_rng(seed + step)
+            for i in rng.choice(len(train), batch):
+                sample = rotate(train[i], use_position, rng) if augment else train[i]
+                terms = loss_terms(sample, predict(sample)[0], samples, normal_loss)
                 (weigh(terms) / batch).backward()
                 running += [t.item() / batch for t in terms]
             optimizer.step()

@@ -7,7 +7,15 @@
 | 2026-12-11 | smoke-v1 | [sigk-p4-smoke-v1](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-smoke-v1) | Smoke test on 8 meshes, 40 steps: `smoke-v1a` (A), `smoke-v1b` (B), `smoke-v1o` (`opt`, B). Result: all steps work on the GPU (torch 2.11.0+cu130), 1 min for the job. | complete |
 | 2026-12-11 | gnn-v1ab | [sigk-p4-gnn-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-gnn-v1ab) | 20000 steps: `gnn-v1a` (base, variant A), `gnn-v1b` (base, variant B). Deadline 1.5 h. Result: 20 min for each run. The train loss decreases, but the tune score stays above 1 at all checkpoints (A: 1.13 to 1.31, B: 1.14 to 1.18). Thus the best checkpoint is the start, and the output is equal to QEM. | complete |
 | 2026-12-12 | diag-v1 | [sigk-p4-diag-v1](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-diag-v1) | 3000 steps, evaluation each 250 steps: `diag-v1a` (A), `diag-v1b` (B). Shows the Chamfer ratio and the angle ratio of the tune meshes and of 5 train meshes. Result after 3000 steps (ratio to QEM, train / tune): A Chamfer 0.81 / 1.03, angle 1.25 / 1.30; B Chamfer 0.88 / 1.17, angle 1.28 / 1.07. 6 min. | complete |
-| 2026-12-12 | cal-v2 | [sigk-p4-cal-v2](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-cal-v2) | `opt` (B, 1000 steps) on the 10 tune meshes only, angle loss: `w_normal` 0.01, 0.05, 0.2 and `w_smooth` 0.1, 1. | running |
+| 2026-12-12 | cal-v2 | [sigk-p4-cal-v2](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-cal-v2) | `opt` (B, 1000 steps) on the 10 tune meshes only, angle loss: `w_normal` 0.01, 0.05, 0.2 and `w_smooth` 0.1, 1. Result: best `w_normal=0.01`, `w_smooth=0.1` (score 0.573). 2 min for each pair. | complete |
+| 2026-12-12 | enc-v2ab | [sigk-p4-enc-v2ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v2ab) | Round 2 base, 2 codes: `enc-v2a` (A), `enc-v2b` (B). `w_normal=0.01`, `w_smooth=0.1`, deadline 1 h. Result: the tune score stays above 1 at all checkpoints for A and B. The selected checkpoint is the start (QEM). 25 min. | complete |
+| 2026-12-12 | enc-v2cd | [sigk-p4-enc-v2cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v2cd) | `enc-v2b` with one change: `enc-v2c` (no codes, decoder only), `enc-v2d` (1 code). Result: the same as `enc-v2b`. The start is the best checkpoint. 25 min. | complete |
+| 2026-12-12 | enc-v2ef | [sigk-p4-enc-v2ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v2ef) | `enc-v2b` with one change: `enc-v2e` (4 codes), `enc-v2f` (loss 1 - cos, `w_normal=0.1`). Result: the same as `enc-v2b`. The start is the best checkpoint. 26 min. | complete |
+| 2026-12-12 | enc-v2g-opt | [sigk-p4-enc-v2g-opt](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v2g-opt) | `enc-v2g` (`enc-v2b` with seed 1). `opt-v2a`, `opt-v2b`: direct optimization with the angle loss (upper bound). Result: `enc-v2g` as `enc-v2b`. `opt-v2b` tune: Chamfer 0.33, angle 0.80 of QEM; test: Chamfer 0.58, angle 1.69. 25 min. | complete |
+| 2026-12-12 | enc-v3ab | [sigk-p4-enc-v3ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v3ab) | Round 3 base: 2 codes, no position, random rotations, `angle90` loss (`w_normal=0.05`, `w_smooth=0.1`). `enc-v3a` (A), `enc-v3b` (B). | running |
+| 2026-12-12 | enc-v3cd | [sigk-p4-enc-v3cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v3cd) | `enc-v3b` with one change: `enc-v3c` (no codes), `enc-v3d` (with position). | running |
+| 2026-12-12 | enc-v3ef | [sigk-p4-enc-v3ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3ef) | `enc-v3b` with one change: `enc-v3e` (no rotations), `enc-v3f` (8 codes). | running |
+| 2026-12-12 | enc-v3gh | [sigk-p4-enc-v3gh](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3gh) | `enc-v3b` with one change: `enc-v3g` (`w_normal=0.2`), `enc-v3h` (full `angle` loss). | running |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -131,3 +139,27 @@ Steps:
 - Add `save_stored` to `data.py`: a binary PLY file with the codes as `char` vertex properties. Trimesh reads the file again without a change.
 - Change `training.py`: the options `code_size` (0 gives only the decoder) and `normal_loss` (`angle` or `cos`). The new default is `normal_loss="angle"` with `w_normal=0.05`. This weight is not calibrated yet.
 - Local smoke test on 8 meshes (30 steps): the encoder and decoder (A and B), the decoder only, and `opt` all work. With 2 codes, the stored ratio of `chair_0984` (B) changes from 1.25 to 1.20.
+- Result of `cal-v2` (`opt`, B, 1000 steps, 10 tune meshes, ratios to QEM, below 1 is better):
+
+  | `w_normal` | `w_smooth` | Chamfer | Angle | Score |
+  |---|---|---|---|---|
+  | 0.01 | 0.1 | 0.339 | 0.806 | **0.573** |
+  | 0.01 | 1 | 0.400 | 0.843 | 0.622 |
+  | 0.05 | 0.1 | 0.519 | 0.786 | 0.653 |
+  | 0.05 | 1 | 0.550 | 0.807 | 0.679 |
+  | 0.2 | 0.1 | 0.801 | 0.809 | 0.805 |
+  | 0.2 | 1 | 0.773 | 0.810 | 0.791 |
+
+  The best pair is at the corner of the grid. A smaller weight can be better, but the difference to the next pair is small.
+- Start round 2 with `w_normal=0.01` and `w_smooth=0.1`: `enc-v2ab`, `enc-v2cd`, `enc-v2ef`, `enc-v2g-opt`. The deadline is 1 h, because the account `mikoajrowicki` has less than 1.5 h of GPU time.
+- Result of round 2 (`enc-v2*`): no variant improves the tune meshes. The selected checkpoint is always the start (QEM).
+  - On 5 train meshes, the Chamfer ratio falls to 0.55, also without codes (`enc-v2c`: 0.552, `enc-v2b`: 0.554). Thus the decoder learns the train meshes by heart, and the codes do not add information.
+  - The angle ratio increases also on the train meshes (1.15 to 1.22).
+  - The direct optimization `opt-v2b` with the angle loss: tune Chamfer 0.33 and angle 0.80 of QEM, but test angle 1.69. The angle metric is very sensitive.
+- Analysis of the angle error on 6 tune meshes (QEM 2.5%): 10% to 26% of the samples have an angle above 150 degrees. These samples give most of the RMSE angle. Example `night_stand_0258`: RMSE 89.7 degrees, 39.1 degrees without these samples.
+  - Many of these samples are near the output surface (mean distance 0.007 on `night_stand_0258`). They come from thin parts with two opposite walls: after QEM, the nearest face is on the other wall.
+  - A test: the encoder side can turn each QEM face to the orientation of the original (0 extra bytes). On the 10 tune meshes, the RMSE angle changes only from 69.0 to 64.9 degrees (QEM 2.5%) and from 63.8 to 60.7 degrees (QEM 10%). Thus most of these errors cannot be corrected.
+- Changes for round 3 (`training.py`):
+  - `augment`: a random rotation of each train mesh in each step (positions, normals, original points, encoder context, vector features). Without position features, the decoder then cannot identify a train mesh.
+  - `normal_loss="angle90"`: an angle above 90 degrees does not count in the loss.
+  - Check: the loss of a rotated mesh is equal to the loss of the mesh, in the range of the sampling noise. Local smoke test of the new path on 8 meshes: no errors.

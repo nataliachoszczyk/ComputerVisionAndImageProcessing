@@ -1,0 +1,23 @@
+{
+  "codename": "enc-v2e",
+  "device": "cuda:0",
+  "variant": "b",
+  "mode": "net",
+  "code_size": 4,
+  "use_position": true,
+  "layers": 3,
+  "hidden": 64,
+  "max_step": 0.1,
+  "normal_loss": "angle",
+  "w_normal": 0.01,
+  "w_smooth": 0.1,
+  "steps": 20000,
+  "batch": 4,
+  "samples": 4096,
+  "lr": 0.001,
+  "eval_every": 1000,
+  "opt_steps": 2000,
+  "seed": 0,
+  "deadline_hours": 1.0,
+  "names": null
+}
