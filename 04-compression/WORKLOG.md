@@ -17,9 +17,10 @@
 | 2026-12-12 | enc-v3ef | [sigk-p4-enc-v3ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3ef) | `enc-v3b` with one change: `enc-v3e` (no rotations), `enc-v3f` (8 codes). Result: `enc-v3e` 0.999 / 1000, `enc-v3f` 0.857 / 16000. 26 min. | complete |
 | 2026-12-12 | enc-v3gh | [sigk-p4-enc-v3gh](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3gh) | `enc-v3b` with one change: `enc-v3g` (`w_normal=0.2`), `enc-v3h` (full `angle` loss). Result: `enc-v3g` 0.945 / 12000, `enc-v3h` 1.003 / 17000. 27 min. | complete |
 | 2026-12-12 | enc-v4ab | [sigk-p4-enc-v4ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ab) | Round 4 base: `enc-v3f` (8 codes) with 40000 steps, deadline 1.5 h. `enc-v4a` (A), `enc-v4b` (B). | running |
-| 2026-12-12 | enc-v4cd | [sigk-p4-enc-v4cd](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v4cd) | `enc-v4b` with one change: `enc-v4c` (16 codes), `enc-v4d` (128 hidden units). | running |
-| 2026-12-12 | enc-v4ef | [sigk-p4-enc-v4ef](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ef) | `enc-v4b` with one change: `enc-v4e` (32 original points for each vertex), `enc-v4f` (seed 1). | running |
-| 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. | running |
+| 2026-12-12 | enc-v4cd | [sigk-p4-enc-v4cd](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v4cd) | `enc-v4b` with one change: `enc-v4c` (16 codes), `enc-v4d` (128 hidden units). Result (best tune score): `enc-v4c` 0.853 (stored ratio 5.69), `enc-v4d` 0.859. 50 min. | complete |
+| 2026-12-12 | enc-v4ef | [sigk-p4-enc-v4ef](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ef) | `enc-v4b` with one change: `enc-v4e` (32 original points for each vertex), `enc-v4f` (seed 1). Result (best tune score): `enc-v4e` 0.849, `enc-v4f` 0.859. 49 min. | complete |
+| 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. Result (best tune score): `enc-v5a` 0.893, `enc-v5b` 0.856. 27 min. | complete |
+| 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | running |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -203,3 +204,26 @@ Steps:
 - Add `figures.py`: renders of meshes with matplotlib (flat shading, |cos| light) and a plot of the quality against the compression ratio.
 - Test of a variant C (QEM 5% with subdivision): on all 10 test meshes, QEM 5% gives the same mesh as QEM 2.5%. Thus variant C is equal to variant B on the test meshes. The change is not kept.
 - Add `normal_loss="angle90both"`: the `angle90` loss also from each output point to its nearest original point. This term punishes output faces with a wrong tilt.
+- Result of `enc-v5ab` (best checkpoint on the tune meshes, ratios to the mesh without a network):
+
+  | Codename | Change to `enc-v3f` | Chamfer | Angle | Score |
+  |---|---|---|---|---|
+  | `enc-v3f` | base | 0.782 | 0.932 | 0.857 |
+  | `enc-v5a` | `w_normal=0.5` | 0.880 | 0.907 | 0.893 |
+  | `enc-v5b` | `angle90both` | 0.801 | 0.911 | 0.856 |
+
+  A higher weight improves the angle, but the Chamfer distance becomes worse. `angle90both` improves the angle and keeps the score. The angle is the weak point, so the final configuration uses `angle90both`.
+- Results of round 4 (best checkpoint on the tune meshes):
+
+  | Codename | Change to `enc-v4b` (`enc-v3f` with 40000 steps) | Chamfer | Angle | Score | Stored ratio |
+  |---|---|---|---|---|---|
+  | `enc-v4c` | 16 codes | 0.779 | 0.928 | 0.853 | 5.69 |
+  | `enc-v4d` | 128 hidden units | 0.790 | 0.928 | 0.859 | 6.98 |
+  | `enc-v4e` | 32 original points | 0.791 | 0.908 | 0.849 | 6.98 |
+  | `enc-v4f` | seed 1 | 0.774 | 0.945 | 0.859 | 6.98 |
+
+  - `enc-v4ab` (base and variant A) waits in the queue of the account `bigdatamazur`.
+  - The seed changes the score by approximately 0.01 (`enc-v3f` 0.857, `enc-v4f` 0.859). Smaller differences are not results.
+  - 40000 steps, 128 hidden units and 16 codes do not improve the score. 16 codes make the stored file larger. 8 codes are the best compromise.
+  - 32 original points and `angle90both` give small gains in the range of the noise, but they cost nothing.
+- Start `final-v1`: the final configuration with seeds 0 and 1.
