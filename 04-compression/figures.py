@@ -91,26 +91,32 @@ def task_table(final_csv, baselines_csv, out_md):
     Path(out_md).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def make_report(run, root, out, curve_csv, baselines_csv):
-    """All results of the report for one trained run: final scores, the table of the task and the figures."""
+def make_report(run, root, out, curve_csv, baselines_csv, modes=(("a+", "A+"), ("b", "B"))):
+    """All results of the report for one trained run and each mode (base mesh): final scores, the table of
+    the task, renders of the 10 test meshes, and the quality against the compression ratio."""
     from training import final_evaluation
 
     run, root, out = Path(run), Path(root), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    final_csv = run / "final.csv"
-    if not final_csv.exists():
-        final_evaluation(run, root, orient=True, guard=True)
-    task_table(final_csv, baselines_csv, out / "table.md")
-    final = pd.read_csv(final_csv)
-    names = sorted(final[final.split == "test"].name)
     meshes = root / "meshes"
-    columns = ["original", "QEM 10% (task)", "stored base (QEM 2.5%)", "network output"]
-    for k, part in enumerate([names[:5], names[5:]]):
-        mesh_grid([(n, [meshes / n / "original.ply", meshes / n / "qem10.ply", meshes / n / "qem025.ply",
-                        run / "final" / f"{n}.ply" if final.set_index("name").used_network[n] else run / "final" / "plain" / f"{n}.ply"])
-                   for n in part], columns, out / f"test-meshes-{k + 1}.png")
-    rate_distortion(curve_csv, {"network (stored file)": (final_csv, "ratio_stored"),
-                                "network (output file)": (final_csv, "ratio")}, out / "rate-distortion.png")
+    points = {}
+    for variant, label in modes:
+        tag = f"final-{variant.replace('+', 'plus')}"
+        final_csv = run / f"{tag}.csv"
+        if not final_csv.exists():
+            final_evaluation(run, root, orient=True, guard=True, tag=tag, variant=variant)
+        task_table(final_csv, baselines_csv, out / f"table-{tag}.md")
+        final = pd.read_csv(final_csv).set_index("name")
+        names = sorted(final[final.split == "test"].index)
+        stored = "qem025.ply" if variant == "b" else "qem10.ply"
+        columns = ["original", "QEM 10% (task)", f"stored base ({'QEM 2.5%' if variant == 'b' else 'QEM 10%'})",
+                   f"network output ({label})"]
+        output = lambda n: run / tag / (f"{n}.ply" if final.used_network[n] else f"plain/{n}.ply")
+        for k, part in enumerate([names[:5], names[5:]]):
+            mesh_grid([(n, [meshes / n / "original.ply", meshes / n / "qem10.ply", meshes / n / stored, output(n)])
+                       for n in part], columns, out / f"test-meshes-{tag}-{k + 1}.png")
+        points[f"network {label} (stored file)"] = (final_csv, "ratio_stored")
+    rate_distortion(curve_csv, points, out / "rate-distortion.png")
 
 
 if __name__ == "__main__":

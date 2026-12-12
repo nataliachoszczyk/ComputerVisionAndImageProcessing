@@ -63,12 +63,11 @@ def orient_faces(mesh, original, samples=50000):
 def load_sample(root, row, variant, use_position, device, context_points=16, orient=False):
     """The input mesh of one variant with its features, and points of the original surface for the loss and the encoder."""
     folder = Path(root) / "meshes" / row["name"]
+    # A: QEM 10% without subdivision. B: QEM 2.5% with subdivision. A+: QEM 10% with subdivision.
+    stored_path = folder / ("qem025.ply" if variant == "b" else "qem10.ply")
+    coarse = load_ply(stored_path)
     if variant == "a":
-        coarse = load_ply(folder / "qem10.ply")
-        stored_path, base, is_new = folder / "qem10.ply", coarse, None
-    else:
-        coarse = load_ply(folder / "qem025.ply")
-        stored_path = folder / "qem025.ply"
+        base, is_new = coarse, None
     original = load_ply(folder / "original.ply")
     if orient:
         coarse = orient_faces(coarse, original)
@@ -313,12 +312,14 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
     return rows
 
 
-def final_evaluation(run, root, device="cpu", orient=True, guard=True, names=None, tag="final"):
+def final_evaluation(run, root, device="cpu", orient=True, guard=True, names=None, tag="final", variant=None):
     """Score a trained run on all meshes, with the two steps of the encoder that use the original.
 
     orient: the faces of the stored mesh get the orientation of the original (0 extra bytes).
-    guard: for each mesh, the encoder keeps the network output only if it is better than the mesh without
-    the network (the mean of the two ratios is below 1). The decision is 1 extra byte in the stored file.
+    guard: for each mesh, the encoder keeps the network output only if neither the Chamfer distance nor the
+    RMSE angle is worse than without the network. The decision is 1 extra byte in the stored file.
+    variant: the base mesh, if it is not the variant of the training. The network is local, so it can
+    work on another base mesh (for example "a+": QEM 10% with subdivision).
     Writes run/<tag>.csv and run/<tag>/ with the output meshes. `names` limits the meshes.
     """
     run = Path(run)
@@ -333,7 +334,7 @@ def final_evaluation(run, root, device="cpu", orient=True, guard=True, names=Non
     rows = []
     with torch.no_grad():
         for row in [r for r in prepare(root) if names is None or r["name"] in names]:
-            sample = load_sample(root, row, config["variant"], config["use_position"], device,
+            sample = load_sample(root, row, variant or config["variant"], config["use_position"], device,
                                  config.get("context_points", 16), orient)
             displacement, code = predict_with(modules, sample)
             scores = score(sample, displacement, code, folder)
@@ -344,7 +345,7 @@ def final_evaluation(run, root, device="cpu", orient=True, guard=True, names=Non
                 plain_path = folder / "plain" / f"{row['name']}.ply"
                 save_ply(sample["coarse"], plain_path)
                 plain = evaluate(sample["original_path"], plain_path)
-                used = relative([scores], [plain])[0] < 1
+                used = scores["chamfer"] <= plain["chamfer"] and scores["rmse_angle_deg"] <= plain["rmse_angle_deg"]
                 if not used:
                     scores, stored = plain, plain_path
                 # The decision byte: the stored file grows by 1 byte.

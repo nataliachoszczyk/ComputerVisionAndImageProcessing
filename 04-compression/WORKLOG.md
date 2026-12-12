@@ -234,3 +234,23 @@ Steps:
 - Add the flatness loss (`w_flat`): two adjacent output faces must not bend more than in the input mesh. The loss is the decrease of the cosine of their normals. It is 0 for the input mesh. Its aim is to remove the folds on the flat walls.
 - Start `enc-v6ab`. `final-v1` and `enc-v4ab` wait in the queue: Kaggle gives no free T4 GPUs at the moment.
 - Add the first version of the report `SUMMARY.md` (in Polish, as in project 3). The final results come after `final-v1`.
+- `final-v1`, `enc-v6ab` and `enc-v4ab` wait in the Kaggle queue for more than 1 h. Thus the report uses `enc-v4e` (the best tune score, 0.849) as the final model for now.
+- Add the mode A+: QEM 10% with subdivision as the base mesh. The network is local, so the model of variant B works on this base without a new training (`final_evaluation(..., variant="a+")`).
+- Change the guard: the encoder keeps the network output only if neither the Chamfer distance nor the RMSE angle is worse than without the network.
+- Decision on the 10 tune meshes (model `enc-v4e`, ratios to QEM 10%):
+
+  | Mode | Guard | Chamfer mean / median | Angle mean / median | Stored ratio (QEM 10%: 5.37) | Network used |
+  |---|---|---|---|---|---|
+  | A+ | mean of the ratios | 0.756 / 0.772 | 0.937 / 0.956 | 4.49 | 9 |
+  | B | mean of the ratios | 0.993 / 0.833 | 1.227 / 0.974 | 6.98 | 10 |
+  | A+ | both metrics | 0.834 / 0.884 | 0.917 / 0.956 | 4.84 | 6 |
+  | B | both metrics | 1.142 / 0.965 | 1.205 / 0.974 | 7.71 | 6 |
+
+  With the strict guard, no tune mesh in A+ is worse than QEM 10% in a metric. On the QEM curve at the ratio 4.84, the values are approximately 0.905 (Chamfer) and 0.94 (angle). Thus A+ is better than QEM at the same file size in both metrics. The report gives the two modes A+ and B with the strict guard.
+- Change `make_report`: the two modes, a table and renders for each mode, and one plot with the two points. Results in `results/summary/` (6.5 min on the local CPU).
+- Test results with `enc-v4e` (10 test meshes):
+
+  | | Chamfer mean / median | RMSE angle mean / median | Stored ratio mean / median |
+  |---|---|---|---|
+  | QEM 10% | 292.6 / 31.8 | 57.2 / 52.2 | 5.48 / 6.09 |
+  | A+ | 278.2 / 29.6 | 54.7 / 50.0 | 5.08 / 5.78 |
