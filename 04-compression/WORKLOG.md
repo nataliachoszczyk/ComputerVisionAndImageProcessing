@@ -254,3 +254,4 @@ Steps:
   |---|---|---|---|
   | QEM 10% | 292.6 / 31.8 | 57.2 / 52.2 | 5.48 / 6.09 |
   | A+ | 278.2 / 29.6 | 54.7 / 50.0 | 5.08 / 5.78 |
+- Fill the report `SUMMARY.md` with the results of `enc-v4e` (modes A+ and B), the figures and the conclusions.

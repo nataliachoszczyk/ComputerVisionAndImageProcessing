@@ -6,7 +6,18 @@ Sieć neuronowa pomaga skompresować siatkę trójkątów. Koder upraszcza siatk
 
 ## Wynik
 
-*Do uzupełnienia po treningu końcowym (`final-v1`).*
+Ostateczny model `enc-v4e` (8 kodów na wierzchołek), 10 siatek testowych, tryb **A+** (baza QEM 10% z podziałem trójkątów):
+
+| | Chamfer ↓ średnia / mediana | Kątowe RMSE ↓ średnia / mediana | Stopień kompresji ↑ średnia / mediana |
+|---|---:|---:|---:|
+| `decimate_mesh` (QEM 10%) | 292.6 / 31.8 | 57.2° / 52.2° | 5.48 / 6.09 |
+| **sieć, tryb A+** | **278.2 / 29.6** | **54.7° / 50.0°** | 5.08 / 5.78 |
+
+Sieć poprawia obie metryki jakości przy pliku większym średnio o ok. 8%. Przy tym samym rozmiarze pliku jest lepsza od QEM w Chamferze i równa w kącie (wykres w punkcie 5). Strażnik gwarantuje, że żadna siatka nie jest gorsza od swojej siatki bazowej w żadnej metryce.
+
+![Jakość względem stopnia kompresji](results/summary/rate-distortion.png)
+
+*Średnie na 10 siatkach testowych. Szara linia: QEM z polecenia przy 2.5%, 5%, 10%, 20%, 30% i 50% ścian. Gwiazdki: sieć w trybie A+ i B (stopień kompresji pliku zapisanego).*
 
 ## 1. Dane i QEM z polecenia
 
@@ -43,18 +54,22 @@ QEM potrafi też zniszczyć kształt: stół `table_0490` traci nogi (Chamfer 22
 
 **Kompresja (koder ma oryginał):**
 
-1. `decimate_mesh` z polecenia do 2.5% ścian (wariant B) albo 10% (wariant A).
+1. `decimate_mesh` z polecenia: 10% ścian (tryb A+) albo 2.5% (tryb B).
 2. Orientacja każdej ściany według najbliższych ścian oryginału (0 dodatkowych bajtów).
-3. W wariancie B: podział każdego trójkąta na 4 (nowe wierzchołki w środkach krawędzi).
+3. Podział każdego trójkąta na 4 (nowe wierzchołki w środkach krawędzi).
 4. **Koder** (sieć) dla każdego wierzchołka czyta 32 najbliższe punkty oryginału (przesunięcia i normalne) przez MLP z max-poolingiem, potem 2 warstwy przekazywania wiadomości po krawędziach siatki. Stan każdego wierzchołka trafia (średnia ważona) do jego „rodziców” w zapisanej siatce. Wynik to 8 liczb z [−1, 1] na wierzchołek zapisanej siatki, kwantyzowanych do 8 bitów.
 5. Zapis: binarny PLY siatki bazowej z kodami jako dodatkowymi polami `char` wierzchołków, plus 1 bajt decyzji strażnika (punkt 7).
 
 **Dekompresja (bez oryginału):**
 
 6. **Dekoder** dzieli trójkąty jak w kroku 3, liczy cechy wierzchołków z samej siatki (normalna, wektor do średniej sąsiadów, średnia długość krawędzi, rozrzut normalnych ścian, stopień, flaga nowego wierzchołka) i dokleja kod (średnia kodów rodziców). 3 warstwy przekazywania wiadomości dają przesunięcie każdego wierzchołka, ograniczone przez `tanh` do 0.1.
-7. **Strażnik:** koder sprawdza na oryginale, czy wynik sieci jest lepszy niż sama siatka bazowa (średnia z ilorazów Chamfera i RMSE < 1). Jeśli nie, wynikiem jest siatka bazowa bez podziału.
+7. **Strażnik:** koder sprawdza na oryginale, czy wynik sieci ma Chamfer i kątowe RMSE nie gorsze niż sama siatka bazowa. Jeśli nie, wynikiem jest siatka bazowa bez podziału (bez kodów).
 
-**Trening:** strata = Chamfer (średnia) + 0.05 × kąt² między normalnymi najbliższych punktów, w obie strony, bez par z kątem powyżej 90° + 0.1 × różnica przesunięć sąsiednich wierzchołków. Losowy obrót każdej siatki w każdym kroku. AdamW (lr 10⁻³, spadek kosinusowy), 4 siatki na krok, 4096 punktów na siatkę. Wybór punktu kontrolnego na 10 siatkach tune. Kaggle, Tesla T4.
+Sieć trenujemy na bazie 2.5% (wariant B), bo tam jest najwięcej do poprawy. Sieć jest lokalna (widzi tylko otoczenie wierzchołka), więc bez nowego treningu działa też na bazie 10% (tryb A+). Wariant A (baza 10% bez podziału) nie poprawia QEM: QEM ustawia swoje wierzchołki już dobrze, a każde ich przesunięcie psuje kąt. Podział daje sieci nowe wierzchołki i nie rusza dobrych.
+
+Rozmiar: koder 39 tys. parametrów, dekoder 43 tys. Kodowanie i dekodowanie 10 siatek testowych (19 529 wierzchołków) trwa łącznie 0.2 s na CPU.
+
+**Trening** (model `enc-v4e`): strata = Chamfer (średnia) + 0.05 × kąt² między normalną punktu oryginału a normalną najbliższego punktu wyniku, bez par z kątem powyżej 90° + 0.1 × kwadrat różnicy przesunięć sąsiednich wierzchołków. Losowy obrót każdej siatki w każdym kroku. 40 000 kroków (49 min). AdamW (lr 10⁻³, spadek kosinusowy), 4 siatki na krok, 4096 punktów na siatkę. Wybór punktu kontrolnego na 10 siatkach tune. Kaggle, Tesla T4.
 
 ## 4. Eksperymenty
 
@@ -68,15 +83,82 @@ Wszystkie liczby to średnie na 10 siatkach tune, jako iloraz do siatki bazowej 
 | 4 (`enc-v4`) | 16 kodów, większa sieć, 32 punkty, 40 000 kroków, ziarno | 0.849 (32 punkty) | 8 kodów to najlepszy kompromis. Różnica między ziarnami ok. 0.01. |
 | 5 (`enc-v5`) | waga i kierunek straty kątowej | 0.856 | Strata kąta w obie strony poprawia kąt (0.932 → 0.911) przy tym samym wyniku. |
 
-*Do uzupełnienia: `final-v1`, `enc-v6ab` (strata płaskości), `enc-v4ab` (wariant A z 8 kodami).*
+Joby `final-v1` (konfiguracja końcowa ze stratą kąta w obie strony, dwa ziarna), `enc-v6ab` (strata płaskości) i `enc-v4ab` (wariant A z 8 kodami) długo czekały w kolejce Kaggle, dlatego model końcowy to `enc-v4e` z rundy 4.
+
+**Wybór trybu i strażnika** (model `enc-v4e`, 10 siatek tune, iloraz do QEM 10%):
+
+| Tryb | Strażnik | Chamfer średnia / mediana | Kąt średnia / mediana | Stopień kompresji (QEM 10%: 5.37) |
+|---|---|---:|---:|---:|
+| A+ | średnia ilorazów < 1 | 0.756 / 0.772 | 0.937 / 0.956 | 4.49 |
+| B | średnia ilorazów < 1 | 0.993 / 0.833 | 1.227 / 0.974 | 6.98 |
+| **A+** | **obie metryki nie gorsze** | 0.834 / 0.884 | 0.917 / 0.956 | 4.84 |
+| B | obie metryki nie gorsze | 1.142 / 0.965 | 1.205 / 0.974 | 7.71 |
+
+Z ostrym strażnikiem w trybie A+ żadna siatka tune nie jest gorsza od QEM 10% w żadnej metryce. QEM przy tym samym stopniu kompresji (4.84) dałby ok. 0.905 (Chamfer) i 0.94 (kąt).
 
 ## 5. Wyniki na zbiorze testowym
 
-*Do uzupełnienia po treningu końcowym: tabela z polecenia, rendery siatek testowych, wykres jakości względem stopnia kompresji.*
+### Tryb A+ (tabela z polecenia)
+
+Wiersz `_qem10` to `decimate_mesh` z polecenia, wiersz `_net` to wynik sieci. „Faces” to liczba ścian pliku wynikowego. Stopień kompresji podajemy dla pliku wynikowego i dla pliku zapisanego (z kodami i bajtem strażnika).
+
+| Mesh | Faces | Compression ratio (file) | Compression ratio (stored) | Chamfer | RMSE angle (deg) |
+|---|---:|---:|---:|---:|---:|
+| bathtub_0154_qem10 | 625 | 1.35 | 1.35 | 3.05 | 4.75 |
+| bathtub_0154_net | 625 | 1.35 | 1.35 | 3.05 | 4.75 |
+| bed_0610_qem10 | 1202 | 5.59 | 5.59 | 13.44 | 47.79 |
+| bed_0610_net | 1202 | 5.59 | 5.59 | 13.44 | 47.95 |
+| chair_0984_qem10 | 387 | 1.25 | 1.25 | 6.06 | 27.89 |
+| chair_0984_net | 387 | 1.25 | 1.25 | 6.05 | 27.55 |
+| desk_0255_qem10 | 164 | 1.61 | 1.61 | 243.38 | 102.80 |
+| desk_0255_net | 656 | 0.43 | 1.29 | 143.24 | 93.17 |
+| dresser_0278_qem10 | 5260 | 6.59 | 6.59 | 26.91 | 52.60 |
+| dresser_0278_net | 5260 | 6.59 | 6.59 | 26.93 | 52.00 |
+| monitor_0557_qem10 | 122 | 9.16 | 9.16 | 36.75 | 51.76 |
+| monitor_0557_net | 488 | 2.51 | 7.41 | 32.18 | 46.65 |
+| night_stand_0276_qem10 | 838 | 9.81 | 9.81 | 12.17 | 22.17 |
+| night_stand_0276_net | 838 | 9.81 | 9.81 | 12.17 | 21.86 |
+| sofa_0778_qem10 | 783 | 9.78 | 9.78 | 76.67 | 89.15 |
+| sofa_0778_net | 783 | 9.78 | 9.78 | 76.81 | 83.43 |
+| table_0490_qem10 | 557 | 1.78 | 1.78 | 2292.81 | 110.40 |
+| table_0490_net | 557 | 1.78 | 1.78 | 2295.69 | 108.51 |
+| toilet_0393_qem10 | 53 | 7.88 | 7.88 | 215.19 | 62.57 |
+| toilet_0393_net | 212 | 2.49 | 5.98 | 172.36 | 60.94 |
+| **mean QEM 10%** | 999 | 5.48 | 5.48 | 292.64 | 57.19 |
+| **median QEM 10%** | 591 | 6.09 | 6.09 | 31.83 | 52.18 |
+| **mean network** | 1101 | 4.16 | 5.08 | 278.19 | 54.68 |
+| **median network** | 640 | 2.50 | 5.78 | 29.55 | 49.98 |
+
+- Sieć działa (strażnik ją przepuszcza) na 3 z 10 siatek: `desk_0255` (Chamfer 243 → 143), `monitor_0557` (36.8 → 32.2, kąt 51.8° → 46.7°) i `toilet_0393` (215 → 172). Na pozostałych wynikiem jest siatka QEM 10% z poprawioną orientacją ścian, co zmniejsza RMSE na 5 siatkach (np. `sofa_0778`: 89.2° → 83.4°) i zwiększa je o 0.16° na `bed_0610`.
+- Małe różnice Chamfera przy tej samej geometrii (np. `table_0490`: 2292.8 i 2295.7) wynikają z losowania punktów: odwrócenie ściany zmienia kolejność jej wierzchołków, a więc i wylosowane punkty.
+
+![Siatki testowe, tryb A+ (1/2)](results/summary/test-meshes-final-aplus-1.png)
+
+![Siatki testowe, tryb A+ (2/2)](results/summary/test-meshes-final-aplus-2.png)
+
+*Kolumny: oryginał, QEM 10% z polecenia, zapisana siatka bazowa, wynik dekompresji. Cieniowanie używa |cos|, więc ściana z odwróconą orientacją nie jest czarna.*
+
+### Tryb B (mocniejsza kompresja)
+
+| Mesh | Faces | Compression ratio (file) | Compression ratio (stored) | Chamfer | RMSE angle (deg) |
+|---|---:|---:|---:|---:|---:|
+| **mean QEM 10%** | 999 | 5.48 | 5.48 | 292.64 | 57.19 |
+| **median QEM 10%** | 591 | 6.09 | 6.09 | 31.83 | 52.18 |
+| **mean network** | 1053 | 5.31 | 5.89 | 380.24 | 58.45 |
+| **median network** | 624 | 4.05 | 6.09 | 79.58 | 49.98 |
+
+Tryb B daje wyższy stopień kompresji pliku zapisanego (średnio 5.89 zamiast 5.48), ale Chamfer jest gorszy (mediana 79.6 zamiast 31.8). Sieć działa tu tylko na 2 siatkach (`desk_0255`, `monitor_0557`). Na siatkach, na których QEM 2.5% usuwa więcej niż QEM 10% (`night_stand_0276`, `sofa_0778`, `toilet_0393`), sieć nie nadrabia utraconych części, więc strażnik zostawia siatkę bazową, gorszą od QEM 10%. Pełna tabela: `results/summary/table-final-b.md`.
+
+![Siatki testowe, tryb B (2/2)](results/summary/test-meshes-final-b-2.png)
 
 ## 6. Wnioski i ograniczenia
 
-*Do uzupełnienia.*
+- **Sama siatka po QEM nie wystarcza.** Dekoder bez dodatkowej informacji (rundy 1–2) uczy się siatek treningowych na pamięć i nic nie poprawia. Dopiero kody z kodera (informacja z oryginału, 8 bajtów na wierzchołek) i losowe obroty w treningu dają poprawę na nowych siatkach.
+- **Sieć pomaga tam, gdzie QEM niszczy kształt** (`desk_0255`, `toilet_0393`, `monitor_0557`). Na siatkach, które QEM upraszcza dobrze, poprawa nie przewyższa kosztu kodów i strażnik zostawia QEM.
+- **Sieć nie odtwarza usuniętych części.** Stół `table_0490` traci nogi już w QEM, a sieć tylko przesuwa istniejące wierzchołki, więc nóg nie odbuduje. Pomógłby tu inny podział (np. generowanie nowych wierzchołków w miejscach dużego błędu), ale to wykracza poza ten projekt.
+- **Kątowe RMSE w dużej części nie zależy od metody.** Cienkie elementy z dwiema ścianami blisko siebie dają błędy ok. 180°, których nie usuwa ani przesuwanie wierzchołków, ani odwracanie ścian.
+- **Średnia Chamfera zależy głównie od jednej siatki** (`table_0490`: 2293 z 2926 sumy), dlatego podajemy też medianę.
+- **Mało danych:** 30 siatek treningowych. Losowe obroty, sieć lokalna i mały model (82 tys. parametrów) ograniczają przeuczenie, ale różnica między ziarnami (ok. 0.01 wyniku tune) jest tego samego rzędu co część porównań wariantów.
 
 ## Pliki
 
