@@ -16,12 +16,12 @@
 | 2026-12-12 | enc-v3cd | [sigk-p4-enc-v3cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v3cd) | `enc-v3b` with one change: `enc-v3c` (no codes), `enc-v3d` (with position). Result: `enc-v3c` 0.987 / 4000, `enc-v3d` 0.949 / 7000. 26 min. | complete |
 | 2026-12-12 | enc-v3ef | [sigk-p4-enc-v3ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3ef) | `enc-v3b` with one change: `enc-v3e` (no rotations), `enc-v3f` (8 codes). Result: `enc-v3e` 0.999 / 1000, `enc-v3f` 0.857 / 16000. 26 min. | complete |
 | 2026-12-12 | enc-v3gh | [sigk-p4-enc-v3gh](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v3gh) | `enc-v3b` with one change: `enc-v3g` (`w_normal=0.2`), `enc-v3h` (full `angle` loss). Result: `enc-v3g` 0.945 / 12000, `enc-v3h` 1.003 / 17000. 27 min. | complete |
-| 2026-12-12 | enc-v4ab | [sigk-p4-enc-v4ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ab) | Round 4 base: `enc-v3f` (8 codes) with 40000 steps, deadline 1.5 h. `enc-v4a` (A), `enc-v4b` (B). | running |
+| 2026-12-12 | enc-v4ab | [sigk-p4-enc-v4ab](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ab) | Round 4 base: `enc-v3f` (8 codes) with 40000 steps, deadline 1.5 h. `enc-v4a` (A), `enc-v4b` (B). | done: `enc-v4a` 1.075, `enc-v4b` **0.834** (final model) |
 | 2026-12-12 | enc-v4cd | [sigk-p4-enc-v4cd](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v4cd) | `enc-v4b` with one change: `enc-v4c` (16 codes), `enc-v4d` (128 hidden units). Result (best tune score): `enc-v4c` 0.853 (stored ratio 5.69), `enc-v4d` 0.859. 50 min. | complete |
 | 2026-12-12 | enc-v4ef | [sigk-p4-enc-v4ef](https://www.kaggle.com/code/bigdatamazur/sigk-p4-enc-v4ef) | `enc-v4b` with one change: `enc-v4e` (32 original points for each vertex), `enc-v4f` (seed 1). Result (best tune score): `enc-v4e` 0.849, `enc-v4f` 0.859. 49 min. | complete |
 | 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. Result (best tune score): `enc-v5a` 0.893, `enc-v5b` 0.856. 27 min. | complete |
-| 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | running |
-| 2026-12-12 | enc-v6ab | [sigk-p4-enc-v6ab](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v6ab) | `final-v1a` with one change: `enc-v6a` (`w_flat=0.01`), `enc-v6b` (`w_flat=0.05`). | running |
+| 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | done: 0.873, 0.868 |
+| 2026-12-12 | enc-v6ab | [sigk-p4-enc-v6ab](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v6ab) | `final-v1a` with one change: `enc-v6a` (`w_flat=0.01`), `enc-v6b` (`w_flat=0.05`). | done: 0.883, 0.997 |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1g-opt | [sigk-p4-gnn-v1g-opt](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1g-opt) | `gnn-v1g` (`gnn-v1b` with seed 1). `opt-v1a`, `opt-v1b`: direct optimization of each mesh, 2000 steps (upper bound). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -255,3 +255,28 @@ Steps:
   | QEM 10% | 292.6 / 31.8 | 57.2 / 52.2 | 5.48 / 6.09 |
   | A+ | 278.2 / 29.6 | 54.7 / 50.0 | 5.08 / 5.78 |
 - Fill the report `SUMMARY.md` with the results of `enc-v4e` (modes A+ and B), the figures and the conclusions.
+- `final-v1`, `enc-v6ab` and `enc-v4ab` complete after approximately 3 h in the Kaggle queue. Best tune scores:
+
+  | Run | Change | Tune score | Chamfer | Angle |
+  |---|---|---|---|---|
+  | `enc-v4b` | round 4 base (B, 8 codes, 16 points, 40000 steps) | **0.834** | 0.776 | 0.891 |
+  | `enc-v4e` | 32 points | 0.849 | 0.791 | 0.908 |
+  | `final-v1b` | `angle90both`, 32 points, 30000 steps, seed 1 | 0.868 | 0.821 | 0.916 |
+  | `final-v1a` | the same, seed 0 | 0.873 | 0.835 | 0.911 |
+  | `enc-v6a` | `final-v1a` with `w_flat=0.01` | 0.883 | 0.839 | 0.927 |
+  | `enc-v6b` | `final-v1a` with `w_flat=0.05` | 0.997 | 0.993 | 1.002 |
+  | `enc-v4a` | variant A | 1.075 | 0.960 | 1.190 |
+
+  `enc-v4f` (the base with seed 1) has 0.859. Thus the difference between seeds is up to 0.025. The flatness loss does not help.
+- Select `enc-v4b` as the final model, because it has the best tune score. With the strict guard on the tune meshes, mode A+ gives Chamfer 0.827 / 0.895 and angle 0.903 / 0.934 (mean / median, stored ratio 4.84). `enc-v4e` gives 0.834 / 0.884 and 0.917 / 0.956.
+- Make the report again with `enc-v4b` (`python figures.py results/enc-v4ab/enc-v4b results/summary`). Test results:
+
+  | | Chamfer mean / median | RMSE angle mean / median | Stored ratio mean / median |
+  |---|---|---|---|
+  | QEM 10% | 292.6 / 31.8 | 57.2 / 52.2 | 5.48 / 6.09 |
+  | A+ (`enc-v4b`) | 278.5 / 31.9 | 55.3 / 51.6 | 5.26 / 5.78 |
+  | A+ (`enc-v4e`) | 278.2 / 29.6 | 54.7 / 50.0 | 5.08 / 5.78 |
+  | B (`enc-v4b`) | 353.3 / 81.9 | 58.7 / 51.6 | 5.83 / 6.09 |
+
+  The network is used on `desk_0255` and `toilet_0393`. On the QEM curve at the ratio 5.26, QEM gives approximately 289 (Chamfer) and 55.8 (angle). Thus A+ is better than QEM at the same file size in the two metrics.
+- Update `SUMMARY.md` with the results of `enc-v4b` and the round 6.
