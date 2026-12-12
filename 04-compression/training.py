@@ -89,11 +89,16 @@ def load_sample(root, row, variant, use_position, device, context_points=16, ori
         features=vertex_features(base, is_new, use_position).to(device), edges=edge_index(base).to(device),
         points=as_tensor(points), normals=as_tensor(normals), context=as_tensor(context),
         parents=as_tensor(parents, torch.long), weights=as_tensor(weights), stored_count=len(coarse.vertices),
+        adjacency=as_tensor(base.face_adjacency, torch.long),
+        adjacent_cos=as_tensor((base.face_normals[base.face_adjacency[:, 0]] * base.face_normals[base.face_adjacency[:, 1]]).sum(1)),
     )
 
 
 def loss_terms(sample, displacement, samples, normal_loss="angle"):
-    """Chamfer distance, normal error and smoothness, with points sampled on the current output surface.
+    """Chamfer distance, normal error, smoothness and flatness, with points sampled on the current output surface.
+
+    Flatness: two adjacent faces must not bend more than in the input mesh (the decrease of the cosine
+    of their normals). Flat areas stay flat, and the sharp edges of the input can stay.
 
     normal_loss "angle": the squared angle (radians) between the normal of each original point and the normal
     of the nearest output point, as in the RMSE angle of the task. "angle90": the same, but an angle above
@@ -135,7 +140,13 @@ def loss_terms(sample, displacement, samples, normal_loss="angle"):
             + (1 - (target_normals * normals[to_output.indices]).sum(1)).mean()
     edges = sample["edges"]
     smooth = ((displacement[edges[0]] - displacement[edges[1]]) ** 2).sum(1).mean()
-    return chamfer, normal, smooth
+    adjacency = sample["adjacency"]
+    if len(adjacency):
+        cos = (face_normals[adjacency[:, 0]] * face_normals[adjacency[:, 1]]).sum(1)
+        flat = torch.relu(sample["adjacent_cos"] - cos).mean()
+    else:
+        flat = torch.zeros((), device=vertices.device)
+    return chamfer, normal, smooth, flat
 
 
 def rotate(sample, use_position, rng):
@@ -206,7 +217,7 @@ def write_csv(rows, path):
 
 
 def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", code_size=2, use_position=True,
-                   layers=3, hidden=64, max_step=0.1, normal_loss="angle", w_normal=0.05, w_smooth=1.0,
+                   layers=3, hidden=64, max_step=0.1, normal_loss="angle", w_normal=0.05, w_smooth=1.0, w_flat=0.0,
                    augment=False, context_points=16, steps=20000, batch=4, samples=4096, lr=1e-3, eval_every=1000,
                    opt_steps=2000, seed=0, deadline_hours=None, names=None):
     """Train (or optimize), select the best checkpoint on the tune meshes, and score all meshes.
@@ -229,7 +240,7 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
         samples_by_split.setdefault(split[row["name"]], []).append(load_sample(root, row, variant, use_position, device, context_points))
     train, tune_set = samples_by_split.get("train", []), samples_by_split.get("tune", [])
     print(f"{codename}: {len(train)} train, {len(tune_set)} tune, data {time.time() - start:.0f} s", flush=True)
-    weigh = lambda terms: terms[0] + w_normal * terms[1] + w_smooth * terms[2]
+    weigh = lambda terms: terms[0] + w_normal * terms[1] + w_smooth * terms[2] + w_flat * terms[3]
     history = []
 
     if mode == "opt":
@@ -260,7 +271,7 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
         watch = train[:5]
         watch_baseline = [score(s, zero(s), None, tmp) for s in watch]
         best, best_state = 1.0, copy.deepcopy(modules.state_dict())
-        running = np.zeros(3)
+        running = np.zeros(4)
         for step in range(1, steps + 1):
             optimizer.zero_grad()
             rng = np.random.default_rng(seed + step)
@@ -277,8 +288,8 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
                     tune_scores = [score(s, *predict(s), tmp) for s in tune_set]
                     tune_score, tune_chamfer, tune_angle = relative(tune_scores, baseline) if tune_set else (1.0, 1.0, 1.0)
                     _, train_chamfer, train_angle = relative([score(s, *predict(s), tmp) for s in watch], watch_baseline)
-                chamfer, normal, smooth = running / eval_every
-                history.append(dict(step=step, chamfer=chamfer, normal=normal, smooth=smooth, tune=tune_score,
+                chamfer, normal, smooth, flat = running / eval_every
+                history.append(dict(step=step, chamfer=chamfer, normal=normal, smooth=smooth, flat=flat, tune=tune_score,
                                     tune_chamfer=tune_chamfer, tune_angle=tune_angle, train_chamfer=train_chamfer,
                                     train_angle=train_angle, minutes=(time.time() - start) / 60))
                 print(history[-1], flush=True)
