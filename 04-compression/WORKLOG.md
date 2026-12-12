@@ -185,3 +185,18 @@ Steps:
   - Variant A does not improve QEM: QEM already puts its vertices at good positions, and each move makes the angle worse.
   - `enc-v3f` compared with QEM 10% (the baseline of the task) on the tune meshes: stored ratio 6.98 against 5.37 (a 23% smaller file), Chamfer median 0.88, but RMSE angle 1.21 of QEM 10%.
 - Add the option `context_points` (the number of original points for each vertex in the encoder).
+- Add to `training.py`:
+  - `orient_faces`: the encoder turns each face of the stored mesh to the orientation of the original (0 extra bytes).
+  - `final_evaluation`: scores a trained run on all meshes with two steps of the encoder that use the original: `orient` and `guard`. With `guard`, the encoder keeps the network output only if it is better than the mesh without the network (1 extra byte in the stored file).
+- Test of `final_evaluation` with the model of `enc-v3f` on the 10 tune meshes (ratios to the mesh without a network / to QEM 10%):
+
+  | orient | guard | Chamfer | Angle | Chamfer to QEM 10% | Angle to QEM 10% | Stored ratio | Network used |
+  |---|---|---|---|---|---|---|---|
+  | no | no | 0.782 | 0.932 | 1.052 | 1.211 | 6.98 | 10 |
+  | no | yes | 0.774 | 0.910 | 1.045 | 1.189 | 7.02 | 9 |
+  | yes | no | 0.778 | 0.918 | 1.027 | 1.212 | 6.98 | 10 |
+  | yes | yes | 0.771 | 0.895 | 1.020 | 1.190 | 7.02 | 9 |
+
+- Add `qem_curve` to `metrics.py`: the QEM of the task at the ratios 2.5%, 5%, 10%, 20%, 30% and 50%. Results: `results/qem-curve/qem-curve.csv`. On the tune meshes, QEM 5% has the stored ratio 6.82, Chamfer 1.126 and angle 1.091 of QEM 10%. Thus `enc-v3f` (ratio 7.02) has a better Chamfer distance than QEM at the same size, but a worse angle.
+- On the test meshes, the mean Chamfer distance of QEM stays at 263 from 20% to 50%. One mesh (`table_0490`) gives most of it, because QEM removes its legs also at 50%. The report must also give the median.
+- Add `figures.py`: renders of meshes with matplotlib (flat shading, |cos| light) and a plot of the quality against the compression ratio.

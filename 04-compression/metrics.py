@@ -93,6 +93,30 @@ def baselines(root, out_csv):
     return rows
 
 
+def qem_curve(root, out_csv, ratios=(0.025, 0.05, 0.1, 0.2, 0.3, 0.5)):
+    """QEM of the task at more ratios: the quality against the compression ratio, without a network."""
+    import tempfile
+
+    from data import decimate_mesh, read_index, save_ply
+
+    root = Path(root)
+    rows = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for row in read_index(root):
+            source = next((root / "source").rglob(row["name"] + ".off"))
+            for ratio in ratios:
+                # The same rule as in data.prepare for meshes that are too small.
+                mesh = decimate_mesh(source, Path(tmp) / "raw.ply", ratio=max(ratio, 4.5 / int(row["original_faces"])))
+                save_ply(mesh, Path(tmp) / "qem.ply")
+                scores = evaluate(root / "meshes" / row["name"] / "original.ply", Path(tmp) / "qem.ply")
+                rows.append(dict(name=row["name"], split=row["split"], method=f"qem-{ratio}", **scores))
+    with open(out_csv, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
 if __name__ == "__main__":
     import sys
 

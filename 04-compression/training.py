@@ -2,6 +2,7 @@
 import copy
 import csv
 import json
+import os
 import time
 from pathlib import Path
 
@@ -46,7 +47,20 @@ def parents_of(coarse, fine):
     return parents, weights
 
 
-def load_sample(root, row, variant, use_position, device, context_points=16):
+def orient_faces(mesh, original, samples=50000):
+    """Turn each face to the orientation of the nearest original faces (a step of the encoder, 0 extra bytes).
+
+    Each sample of the original votes for the face of the mesh that is nearest to it, with the cosine of the two normals.
+    """
+    points, face_index = trimesh.sample.sample_surface(original, samples, seed=5)
+    _, _, nearest = trimesh.proximity.closest_point(mesh, points)
+    vote = np.bincount(nearest, (original.face_normals[face_index] * mesh.face_normals[nearest]).sum(1), len(mesh.faces))
+    faces = mesh.faces.copy()
+    faces[vote < 0] = faces[vote < 0][:, ::-1]
+    return trimesh.Trimesh(mesh.vertices, faces, process=False)
+
+
+def load_sample(root, row, variant, use_position, device, context_points=16, orient=False):
     """The input mesh of one variant with its features, and points of the original surface for the loss and the encoder."""
     folder = Path(root) / "meshes" / row["name"]
     if variant == "a":
@@ -54,10 +68,16 @@ def load_sample(root, row, variant, use_position, device, context_points=16):
         stored_path, base, is_new = folder / "qem10.ply", coarse, None
     else:
         coarse = load_ply(folder / "qem025.ply")
-        stored_path, base = folder / "qem025.ply", subdivide(coarse)
+        stored_path = folder / "qem025.ply"
+    original = load_ply(folder / "original.ply")
+    if orient:
+        coarse = orient_faces(coarse, original)
+        if variant == "a":
+            base = coarse
+    if variant != "a":
+        base = subdivide(coarse)
         is_new = np.arange(len(base.vertices)) >= len(coarse.vertices)
     parents, weights = parents_of(coarse, base)
-    original = load_ply(folder / "original.ply")
     points, face_index = trimesh.sample.sample_surface(original, POOL, seed=0)
     normals = original.face_normals[face_index]
     _, near = cKDTree(points).query(base.vertices, context_points)
@@ -156,6 +176,23 @@ def relative(scores, baseline):
     return float((chamfer + angle) / 2), float(chamfer), float(angle)
 
 
+def build_models(code_size, use_position, layers, hidden, max_step, device):
+    decoder = MeshNet(feature_count(use_position) + code_size, hidden, layers, max_step).to(device)
+    encoder = Encoder(feature_count(use_position), code_size, hidden).to(device) if code_size else None
+    return torch.nn.ModuleList([m for m in (decoder, encoder) if m is not None])
+
+
+def predict_with(modules, sample):
+    """The displacement of each vertex and the quantized code of each stored vertex (None without an encoder)."""
+    decoder, encoder = modules[0], modules[1] if len(modules) > 1 else None
+    features, code = sample["features"], None
+    if encoder is not None:
+        code = encoder(features, sample["context"], sample["edges"], sample["parents"], sample["weights"],
+                       sample["stored_count"])
+        features = torch.cat([features, spread_to_vertices(code, sample["parents"], sample["weights"])], dim=1)
+    return decoder(features, sample["edges"]), code
+
+
 def write_csv(rows, path):
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -204,19 +241,11 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
             displacements[sample["name"]] = displacement.detach()
         predict = lambda sample: (displacements[sample["name"]], None)
     else:
-        decoder = MeshNet(feature_count(use_position) + code_size, hidden, layers, max_step).to(device)
-        encoder = Encoder(feature_count(use_position), code_size, hidden).to(device) if code_size else None
-        modules = torch.nn.ModuleList([m for m in (decoder, encoder) if m is not None])
+        modules = build_models(code_size, use_position, layers, hidden, max_step, device)
         optimizer = torch.optim.AdamW(modules.parameters(), lr=lr)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, steps)
 
-        def predict(sample):
-            features, code = sample["features"], None
-            if encoder is not None:
-                code = encoder(features, sample["context"], sample["edges"], sample["parents"], sample["weights"],
-                               sample["stored_count"])
-                features = torch.cat([features, spread_to_vertices(code, sample["parents"], sample["weights"])], dim=1)
-            return decoder(features, sample["edges"]), code
+        predict = lambda sample: predict_with(modules, sample)
 
         tmp = out / "tmp"
         tmp.mkdir(exist_ok=True)
@@ -265,4 +294,43 @@ def run_experiment(codename, root, out, device="cpu", variant="b", mode="net", c
                 rows.append(dict(name=sample["name"], split=part, method=codename, **score(sample, *predict(sample), out / "meshes")))
     write_csv(rows, out / "results.csv")
     print(f"{codename}: done in {(time.time() - start) / 60:.1f} min", flush=True)
+    return rows
+
+
+def final_evaluation(run, root, device="cpu", orient=True, guard=True, names=None, tag="final"):
+    """Score a trained run on all meshes, with the two steps of the encoder that use the original.
+
+    orient: the faces of the stored mesh get the orientation of the original (0 extra bytes).
+    guard: for each mesh, the encoder keeps the network output only if it is better than the mesh without
+    the network (the mean of the two ratios is below 1). The decision is 1 extra byte in the stored file.
+    Writes run/<tag>.csv and run/<tag>/ with the output meshes. `names` limits the meshes.
+    """
+    run = Path(run)
+    config = json.loads((run / "config.json").read_text())
+    keys = ("code_size", "use_position", "layers", "hidden", "max_step")
+    modules = build_models(*[config[k] for k in keys], device)
+    modules.load_state_dict(torch.load(run / "model.pt", map_location=device))
+    modules.eval()
+    tune = tune_names(prepare(root))
+    folder = run / tag
+    (folder / "plain").mkdir(parents=True, exist_ok=True)
+    rows = []
+    with torch.no_grad():
+        for row in [r for r in prepare(root) if names is None or r["name"] in names]:
+            sample = load_sample(root, row, config["variant"], config["use_position"], device,
+                                 config.get("context_points", 16), orient)
+            displacement, code = predict_with(modules, sample)
+            scores = score(sample, displacement, code, folder)
+            stored = folder / f"{row['name']}.stored.ply" if code is not None else sample["stored_path"]
+            used = True
+            if guard:
+                plain = score(sample, torch.zeros_like(displacement), None, folder / "plain")
+                used = relative([scores], [plain])[0] < 1
+                if not used:
+                    scores, stored = plain, sample["stored_path"]
+                # The decision byte: the stored file grows by 1 byte.
+                scores["ratio_stored"] = os.path.getsize(sample["original_path"]) / (os.path.getsize(stored) + 1)
+            split = "tune" if row["name"] in tune else row["split"]
+            rows.append(dict(name=row["name"], split=split, method=run.name, used_network=used, **scores))
+    write_csv(rows, run / f"{tag}.csv")
     return rows
