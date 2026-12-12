@@ -171,6 +171,14 @@ Osobny eksperyment (`simplify.py`, job `orig-v1ab`). Sieć (2 warstwy przekazywa
 
 Większość przewagi nad `decimate_mesh` daje **sam MeshLab**: dochodzi do celu 10% ścian, a QEM z trimesh na wielu siatkach zatrzymuje się wcześniej. Wkład sieci to tylko różnica między dwoma ostatnimi wierszami a wierszem „bez sieci”. Bez strażnika sieć jest niepewna (`table_0490`: Chamfer 13.4 → 207.0). Ze strażnikiem średni Chamfer spada z 55.9 do 25.3, głównie dzięki `chair_0984` (332.9 → 92.0). Trening ES jest niestabilny (wynik tune skacze między 0.88 a 1.35), więc ten wynik traktujemy jako wstępny.
 
+**Wrażliwość na platformę.** Kolejność zapadania krawędzi w QEM bardzo mocno zależy od małych różnic liczbowych. Ta sama sieć daje lokalnie (Windows) inne wyniki niż na Kaggle (Linux) na 2 z 10 siatek testowych: `desk_0255` (Chamfer 25.0 na Kaggle, 210.6 lokalnie) i `table_0490` (207.0 i 114.5). Lokalnie strażnik odrzuca sieć na `desk_0255`, więc średni Chamfer ze strażnikiem wynosi 31.7 (zamiast 25.3), a RMSE 52.1° (zamiast 51.0°). Dekompresja tego nie dotyczy, bo zapisany plik to gotowa siatka. Wyniki lokalne: `results/orig-v1ab/orig-v1a/final-local.csv`.
+
+![Siatki testowe, MeshLab z siecią (1/2)](results/summary/test-meshes-meshlab-1.png)
+
+![Siatki testowe, MeshLab z siecią (2/2)](results/summary/test-meshes-meshlab-2.png)
+
+*Kolumny: oryginał, QEM 10% z polecenia (`decimate_mesh`), QEM z MeshLab bez sieci, QEM z MeshLab z wagami sieci i strażnikiem (uruchomienie lokalne). MeshLab dochodzi do 10% ścian i zachowuje np. nogi stołu `table_0490`, które `decimate_mesh` traci.*
+
 ## 6. Wnioski i ograniczenia
 
 - **Sama siatka po QEM nie wystarcza.** Dekoder bez dodatkowej informacji (rundy 1–2) uczy się siatek treningowych na pamięć i nic nie poprawia. Dopiero kody z kodera (informacja z oryginału, 8 bajtów na wierzchołek) i losowe obroty w treningu dają poprawę na nowych siatkach.

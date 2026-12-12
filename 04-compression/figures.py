@@ -119,6 +119,41 @@ def make_report(run, root, out, curve_csv, baselines_csv, modes=(("a+", "A+"), (
     rate_distortion(curve_csv, points, out / "rate-distortion.png")
 
 
+def simplify_report(run, root, out):
+    """Renders of the 10 test meshes for the network on the original mesh (simplify.py), and the metrics of
+    this local run. The QEM order is very sensitive to small numerical differences of the platform. Thus the
+    local outputs can be different from final.csv of Kaggle, and the guard uses the local metrics."""
+    import tempfile
+
+    from data import read_index, save_ply
+    from metrics import evaluate
+    from simplify import load_net, load_sample, run_mesh, simplify
+
+    run, root, out = Path(run), Path(root), Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    net, config = load_net(run)
+    rows = [row for row in read_index(root) if row["split"] == "test"]
+    names = sorted(row["name"] for row in rows)
+    columns = ["original", "QEM 10% (task)", "MeshLab QEM 10%", "MeshLab + network (guard)"]
+    results = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for row in rows:
+            name, original = row["name"], root / "meshes" / row["name"] / "original.ply"
+            sample = load_sample(root, row, config["invariant"])
+            scores = {}
+            for method, mesh in [("meshlab10", simplify(sample["original"], sample["target"])), ("net10", run_mesh(net, sample))]:
+                save_ply(mesh, Path(tmp) / f"{name}-{method}.ply")
+                scores[method] = evaluate(original, Path(tmp) / f"{name}-{method}.ply")
+            use_net = all(scores["net10"][k] <= scores["meshlab10"][k] for k in ("chamfer", "rmse_angle_deg"))
+            scores["net10-guard"] = scores["net10" if use_net else "meshlab10"]
+            (Path(tmp) / f"{name}-net10-guard.ply").write_bytes((Path(tmp) / f"{name}-{'net10' if use_net else 'meshlab10'}.ply").read_bytes())
+            results += [dict(name=name, method=method, **values) for method, values in scores.items()]
+        for k, part in enumerate([names[:5], names[5:]]):
+            mesh_grid([(n, [root / "meshes" / n / "original.ply", root / "meshes" / n / "qem10.ply",
+                            Path(tmp) / f"{n}-meshlab10.ply", Path(tmp) / f"{n}-net10-guard.ply"]) for n in part],
+                      columns, out / f"test-meshes-meshlab-{k + 1}.png")
+    pd.DataFrame(results).to_csv(run / "final-local.csv", index=False)
+
 if __name__ == "__main__":
     import sys
 

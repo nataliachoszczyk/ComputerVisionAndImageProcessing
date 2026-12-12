@@ -348,3 +348,8 @@ Rules to keep (the same as for the current method):
   - `decimate_mesh` stops early on many meshes. Thus it has more faces, a smaller compression ratio and, on some meshes, a smaller error than MeshLab (for example `chair_0984`).
 - Correction of the first MeshLab table (tune meshes): that test did not normalize the output (step 4 of `decimate_mesh`). With the normalization, MeshLab gives the Chamfer 384.8 / 23.2 (mean / median) and the mean angle 55.6. Without it, the same code now gives 167.4 / 15.4 and 44.8. The value 83.8 of the first test is not reproduced. The normalization is a part of the task script, so `simplify.py` keeps it.
 - Add the section "Dodatkowo: sieć na oryginale" to `SUMMARY.md` with the table of four rows. Add `simplify.py` to the list of files.
+- Add `simplify_report` to `figures.py`: renders of the 10 test meshes for `orig-v1a` (`results/summary/test-meshes-meshlab-1.png`, `-2.png`) and the local metrics (`final-local.csv`). The function needs `model.pt` of `orig-v1a` (11 KB, from the Kaggle output). Git ignores `model.pt`, so it is only on the local machine.
+- The same network gives different outputs on Windows and on Kaggle (Linux) for 2 of 10 test meshes. The QEM order is very sensitive to small numerical differences.
+  - `desk_0255`: Chamfer 25.0 on Kaggle, 210.6 locally. `table_0490`: 207.0 on Kaggle, 114.5 locally. The local outputs do not change between runs.
+  - Local test means with the guard: Chamfer 31.7 (Kaggle 25.3), RMSE angle 52.1 (Kaggle 51.0). The guard rejects the network on `desk_0255` locally.
+  - The renders use the local guard. `SUMMARY.md` gives both results.
