@@ -248,7 +248,7 @@ def load_net(run):
     return net, config
 
 
-def final_evaluation(run, root, guard=True, names=None):
+def final_evaluation(run, root, guard=True, names=None, out_name="final.csv"):
     """Task metrics on all meshes: MeshLab QEM without a network, and with the weights of the network.
 
     The guard is a step of the compression (it has the original): it keeps the output of the network only if
@@ -273,7 +273,7 @@ def final_evaluation(run, root, guard=True, names=None):
             for method, values in scores.items():
                 rows.append(dict(name=row["name"], split=row["split"], method=method, **values))
             print(row["name"], {k: round(s["chamfer"], 2) for k, s in scores.items()}, flush=True)
-    with open(Path(run) / "final.csv", "w", newline="") as f:
+    with open(Path(run) / out_name, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)

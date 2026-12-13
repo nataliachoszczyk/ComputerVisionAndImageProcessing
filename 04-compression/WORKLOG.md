@@ -22,7 +22,7 @@
 | 2026-12-12 | enc-v5ab | [sigk-p4-enc-v5ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-enc-v5ab) | `enc-v3f` (8 codes, 20000 steps) with one change: `enc-v5a` (`w_normal=0.5`), `enc-v5b` (`angle90both`). Deadline 0.7 h. Result (best tune score): `enc-v5a` 0.893, `enc-v5b` 0.856. 27 min. | complete |
 | 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | done: 0.873, 0.868 |
 | 2026-12-12 | enc-v6ab | [sigk-p4-enc-v6ab](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v6ab) | `final-v1a` with one change: `enc-v6a` (`w_flat=0.01`), `enc-v6b` (`w_flat=0.05`). | done: 0.883, 0.997 |
-| 2026-12-12 | orig-v2ab | [sigk-p4-orig-v2ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v2ab) | Network on the original mesh, more stable ES (all 30 train meshes in each generation, lr 0.01, 300 generations, deadline 2 h for each run): `orig-v2a` (base), `orig-v2b` (Chamfer on vertices in the fitness). | running |
+| 2026-12-12 | orig-v2ab | [sigk-p4-orig-v2ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v2ab) | Network on the original mesh, more stable ES (all 30 train meshes in each generation, lr 0.01, 300 generations, deadline 2 h for each run): `orig-v2a` (base), `orig-v2b` (Chamfer on vertices in the fitness). | done |
 | 2026-12-12 | orig-v1ab | [sigk-p4-orig-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v1ab) | Network on the original mesh (`simplify.py`), CPU, ES with 500 generations, deadline 2 h for each run: `orig-v1a` (base: all features), `orig-v1b` (invariant features). | done |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -378,3 +378,14 @@ Rules to keep (the same as for the current method):
   - `vertex_chamfer=True`: the fitness adds the ratio of the Chamfer distance on vertices, the main form of the report.
 - Local smoke test (population 32, all train meshes, 4 workers): approximately 18 s for each generation. Equal weights give the relative score 1.0.
 - Add the job `orig-v2ab` (CPU, account `mikoajrowicki`). Select the variant with the task metrics on the tune meshes, because the two fitness forms have different scales. Do the final evaluation also locally (see the platform differences of `orig-v1a`).
+- The job `orig-v2ab` is complete. The outputs are in `results/orig-v2ab/`.
+  - Best fitness on the tune meshes: `orig-v2a` 0.877 (generation 40), `orig-v2b` 0.837 (generation 130). The train score now decreases steadily, but the tune score still goes up and down.
+- Add the parameter `out_name` to `final_evaluation` in `simplify.py`. Do the final evaluation of `orig-v1a`, `orig-v2a` and `orig-v2b` locally on all meshes (`final-local-all.csv`).
+- Tune means with the guard (Chamfer on vertices / Chamfer on the surface / RMSE angle):
+  - `orig-v1a`: 14.55 / 132.2 / 44.9
+  - `orig-v2a`: 14.78 / 141.7 / 46.7
+  - `orig-v2b`: 16.76 / 141.7 / 46.7
+  - MeshLab without a network: 20.34 / 384.8 / 55.6
+- `orig-v1a` has the best tune result in all three metrics. Thus `orig-v1a` stays the selected model. The report does not change.
+- For information only (not for a decision), test means with the guard: `orig-v1a` 11.03 / 31.7 / 52.1, `orig-v2b` 10.80 / 53.8 / 50.7. The differences between the models are small, and the order changes between the metrics.
+- A guard on all three metrics gives almost the same results as the guard on two metrics.

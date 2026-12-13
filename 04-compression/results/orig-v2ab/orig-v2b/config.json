@@ -1,0 +1,13 @@
+{
+  "codename": "orig-v2b",
+  "generations": 300,
+  "population": 32,
+  "sigma": 0.05,
+  "lr": 0.01,
+  "batch": null,
+  "seed": 0,
+  "invariant": false,
+  "hidden": 16,
+  "layers": 2,
+  "vertex_chamfer": true
+}
