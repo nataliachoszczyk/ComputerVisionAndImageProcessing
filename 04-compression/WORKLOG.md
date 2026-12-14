@@ -389,3 +389,11 @@ Rules to keep (the same as for the current method):
 - `orig-v1a` has the best tune result in all three metrics. Thus `orig-v1a` stays the selected model. The report does not change.
 - For information only (not for a decision), test means with the guard: `orig-v1a` 11.03 / 31.7 / 52.1, `orig-v2b` 10.80 / 53.8 / 50.7. The differences between the models are small, and the order changes between the metrics.
 - A guard on all three metrics gives almost the same results as the guard on two metrics.
+
+### 2026-12-14
+
+- Change the order of the solutions in `SUMMARY.md`. The MeshLab variant with the network (`orig-v1a`) is now solution 1, because it agrees with the answer of the lecturer. The A+ mode (`enc-v4b`) is now solution 2: it uses `decimate_mesh` literally, but its Chamfer distance on vertices is worse than the baseline.
+- Give each solution its own section with the method, the experiments and the test results. Add the table of the `orig-v1` and `orig-v2` runs on the tune meshes.
+- Change `rate_distortion` in `figures.py`: three panels (Chamfer on vertices, Chamfer on the surface, RMSE angle) and the points of the two solutions. The new function `report_plot` makes this plot. `make_report` does not make the plot now.
+- Compute `results/qem-curve/qem-curve.csv` again, because the old file did not have the Chamfer distance on vertices. The old columns do not change.
+- Write `SUMMARY.md` as a report for the lecturer: remove the author line, the notes about the e-mails and the history of the work. Define the modes A, A+ and B. Use Polish headers in the task tables. Add the first half of the mode B renders.

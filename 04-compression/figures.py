@@ -46,19 +46,19 @@ def mesh_grid(rows, columns, out, edges=True):
     plt.close(fig)
 
 
-def rate_distortion(curve, points, out, split="test"):
-    """Mean Chamfer distance and RMSE angle against the mean compression ratio.
+def rate_distortion(curve, points, out):
+    """Mean Chamfer distances and RMSE angle on the test meshes against the mean compression ratio.
 
-    curve: CSV of metrics.qem_curve. points: dict label -> (CSV of results, column of the compression ratio).
+    curve: CSV of metrics.qem_curve. points: dict label -> (test rows of a method, column of the compression ratio).
     """
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
+    metrics = ["chamfer_vertices", "chamfer", "rmse_angle_deg"]
+    fig, axes = plt.subplots(1, 3, figsize=(13, 3.6))
     qem = pd.read_csv(curve)
-    qem = qem[qem.split == split].groupby("method")[["ratio", "chamfer", "rmse_angle_deg"]].mean().sort_values("ratio")
-    for ax, metric, label in zip(axes, ["chamfer", "rmse_angle_deg"], ["Chamfer distance (sum)", "RMSE angle (deg)"]):
-        ax.plot(qem.ratio, qem[metric], "o-", color="0.4", label="QEM of the task")
-        for name, (path, column) in points.items():
-            data = pd.read_csv(path)
-            data = data[data.split == split]
+    qem = qem[qem.split == "test"].groupby("method")[["ratio", *metrics]].mean().sort_values("ratio")
+    labels = ["Chamfer, vertices (sum)", "Chamfer, surface (sum)", "RMSE angle (deg)"]
+    for ax, metric, label in zip(axes, metrics, labels):
+        ax.plot(qem.ratio, qem[metric], "o-", color="0.4", label="QEM of the task (decimate_mesh)")
+        for name, (data, column) in points.items():
             ax.plot(data[column].mean(), data[metric].mean(), "*", markersize=12, label=name)
         ax.set_xlabel("compression ratio")
         ax.set_ylabel(label)
@@ -94,15 +94,14 @@ def task_table(methods, out_md):
     Path(out_md).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def make_report(run, root, out, curve_csv, baselines_csv, modes=(("a+", "A+"), ("b", "B"))):
-    """All results of the report for one trained run and each mode (base mesh): final scores, the table of
-    the task, renders of the 10 test meshes, and the quality against the compression ratio."""
+def make_report(run, root, out, baselines_csv, modes=(("a+", "A+"), ("b", "B"))):
+    """All results of the report for one trained run of training.py and each mode (base mesh): final scores,
+    the table of the task and renders of the 10 test meshes."""
     from training import final_evaluation
 
     run, root, out = Path(run), Path(root), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     meshes = root / "meshes"
-    points = {}
     for variant, label in modes:
         tag = f"final-{variant.replace('+', 'plus')}"
         final_csv = run / f"{tag}.csv"
@@ -119,8 +118,19 @@ def make_report(run, root, out, curve_csv, baselines_csv, modes=(("a+", "A+"), (
         for k, part in enumerate([names[:5], names[5:]]):
             mesh_grid([(n, [meshes / n / "original.ply", meshes / n / "qem10.ply", meshes / n / stored, output(n)])
                        for n in part], columns, out / f"test-meshes-{tag}-{k + 1}.png")
-        points[f"network {label} (stored file)"] = (final_csv, "ratio_stored")
-    rate_distortion(curve_csv, points, out / "rate-distortion.png")
+
+
+def report_plot(results, out):
+    """The quality against the compression ratio for the two solutions of the report (test meshes).
+    The ratio of the stored file includes the codes and the guard byte."""
+    results = Path(results)
+    meshlab = results / "orig-v1ab" / "orig-v1a" / "final-local.csv"
+    aplus = results / "enc-v4ab" / "enc-v4b"
+    points = {"solution 1: MeshLab + network (orig-v1a)": (test_rows(meshlab, "net10-guard"), "ratio"),
+              "MeshLab QEM without a network": (test_rows(meshlab, "meshlab10"), "ratio"),
+              "solution 2: network, mode A+ (enc-v4b)": (test_rows(aplus / "final-aplus.csv"), "ratio_stored"),
+              "network, mode B (enc-v4b)": (test_rows(aplus / "final-b.csv"), "ratio_stored")}
+    rate_distortion(results / "qem-curve" / "qem-curve.csv", points, Path(out) / "rate-distortion.png")
 
 
 def simplify_report(run, root, out):
@@ -161,4 +171,5 @@ def simplify_report(run, root, out):
 if __name__ == "__main__":
     import sys
 
-    make_report(sys.argv[1], "data", sys.argv[2], "results/qem-curve/qem-curve.csv", "results/baselines/baselines.csv")
+    make_report(sys.argv[1], "data", sys.argv[2], "results/baselines/baselines.csv")
+    report_plot("results", sys.argv[2])
