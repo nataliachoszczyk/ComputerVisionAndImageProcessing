@@ -472,3 +472,9 @@ Rules to keep (the same as for the current method):
   - The paragraph at the top of the report is now one sentence with a link to section 3.
   - Solution 1 is section 4, solution 2 is section 5, "Wnioski" is section 6.
 - Move the section "Sieć bez QEM" after solution 2, because it uses the network of solution 2. The sections are now: 3. Rozwiązanie 1, 4. Rozwiązanie 2, 5. Sieć bez QEM, 6. Wnioski.
+
+### 2026-12-16 (order of the report)
+
+- Make the branch `pro4-results-order` from `main`.
+- Move the section "Wynik" of `SUMMARY.md` from the top to the end, before "Wnioski". It is now section 6, and "Wnioski" is section 7. Change the references to the table in sections 4.3 and 5.
+- Update the public explainer page of the project: the new order of the solutions, a section about the network without QEM, 5 methods in the bar charts, and a new render of `desk_0255` without the column of the stored base mesh.
