@@ -464,3 +464,4 @@ Rules to keep (the same as for the current method):
   - `report_plot` shows the network without QEM in place of solution 1 with the 2.5% base mesh.
   - `make_report` has the argument `only`. It renders only these test meshes in one figure.
 - Solution 1 has one render, `test-meshes-final-aplus.png`, with the 2 test meshes that the guard lets through (`desk_0255`, `toilet_0393`). Remove `test-meshes-final-aplus-1.png` and `-2.png`.
+- Remove the section "Pliki" from `SUMMARY.md`. The reports of projects 1 and 2 do not have it.
