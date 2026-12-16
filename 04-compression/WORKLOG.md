@@ -23,6 +23,7 @@
 | 2026-12-12 | final-v1 | [sigk-p4-final-v1](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-final-v1) | Final configuration (B, 8 codes, no position, rotations, `angle90both`, 32 original points, 30000 steps): `final-v1a` (seed 0), `final-v1b` (seed 1). | done: 0.873, 0.868 |
 | 2026-12-12 | enc-v6ab | [sigk-p4-enc-v6ab](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-enc-v6ab) | `final-v1a` with one change: `enc-v6a` (`w_flat=0.01`), `enc-v6b` (`w_flat=0.05`). | done: 0.883, 0.997 |
 | 2026-12-12 | orig-v2ab | [sigk-p4-orig-v2ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v2ab) | Network on the original mesh, more stable ES (all 30 train meshes in each generation, lr 0.01, 300 generations, deadline 2 h for each run): `orig-v2a` (base), `orig-v2b` (Chamfer on vertices in the fitness). | done |
+| 2026-12-16 | sel-v1ab | [sigk-p4-sel-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-sel-v1ab) | Network on the original mesh without QEM (vertex clustering, `simplify.py`, method `select`), CPU, ES with 600 generations, all train meshes in each generation, log fitness, deadline 4.5 h for each run: `sel-v1a` (correction of the rule `lap-area`), `sel-v1b` (network alone, random start). | running |
 | 2026-12-12 | orig-v1ab | [sigk-p4-orig-v1ab](https://www.kaggle.com/code/mikoajrowicki/sigk-p4-orig-v1ab) | Network on the original mesh (`simplify.py`), CPU, ES with 500 generations, deadline 2 h for each run: `orig-v1a` (base: all features), `orig-v1b` (invariant features). | done |
 | 2026-12-11 | gnn-v1cd | [sigk-p4-gnn-v1cd](https://www.kaggle.com/code/bigdatamazur/sigk-p4-gnn-v1cd) | `gnn-v1b` with one change: `gnn-v1c` (no normal loss), `gnn-v1d` (no smoothness loss). Not started: round 1 stopped after `diag-v1`. | cancelled |
 | 2026-12-11 | gnn-v1ef | [sigk-p4-gnn-v1ef](https://www.kaggle.com/code/bolesawpaliwoda/sigk-p4-gnn-v1ef) | `gnn-v1b` with one change: `gnn-v1e` (1 layer), `gnn-v1f` (no vertex position in the features). Not started: round 1 stopped after `diag-v1`. | cancelled |
@@ -421,3 +422,15 @@ Rules to keep (the same as for the current method):
   - The size of the stored file does not include the weights of the decoder.
   - The output of solution 1 after the decompression has 4 times more faces than the base mesh (`desk_0255`: 656 faces, the original has 267).
   - The reasons for the worse Chamfer distance of solution 2 on 4 test meshes, below the task table.
+
+### 2026-12-16 (network without QEM)
+
+- Make the branch `pro4-select`. The goal: test a network that simplifies the mesh without QEM. If the result is not useful, the branch stays out of `main`.
+- Add the method `select` to `simplify.py`:
+  - `cluster`: keep the vertices with the highest values, and move each other vertex to the nearest kept vertex along the edges (vertex clustering). A binary search finds the number of kept vertices for the target of 10% of the faces.
+  - The kept vertices stay at their original positions. There is no QEM and no guard.
+  - `prior`: the best simple rule on the train meshes. It is the length of the vector to the mean of the neighbours plus 0.5 times the log vertex area.
+  - The ES fitness can use the mean of the log ratios, because the ratios of `select` go from 1 to more than 100.
+- Local test of simple rules on the tune meshes (geometric mean of the ratio to MeshLab without weights): random network 1 to 157 for each mesh, spread of the face normals 4.12, vector to the neighbours 1.07, `lap-area` 1.03.
+- Local smoke test of both variants (3 generations, population 8): all steps work, also the final evaluation. One generation with the population 32 takes approximately 25 s.
+- Add the job `sel-v1ab` (CPU, account `mikoajrowicki`).

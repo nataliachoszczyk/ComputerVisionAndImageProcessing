@@ -6,6 +6,8 @@ A high weight makes the collapse of a vertex more expensive, so the network sele
 MeshLab maps the vertex values linearly from their own minimum and maximum to the weights. Two unused anchor
 vertices fix this range to [-MAX_LOG, MAX_LOG], so the value 0 on all vertices gives equal weights.
 The collapse order is not differentiable, so an evolution strategy (ES) trains the network.
+
+The method "select" has no QEM: the network values alone select the vertices to keep (see `cluster`).
 """
 import csv
 import json
@@ -18,6 +20,8 @@ import numpy as np
 import pymeshlab
 import torch
 import trimesh
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 from torch import nn
 from torch.nn.utils import parameters_to_vector, vector_to_parameters
@@ -64,6 +68,42 @@ def simplify(mesh, target, values=None):
     return normalize(result)
 
 
+def _clustered_faces(mesh, graph, seeds):
+    """Move each vertex to the nearest seed along the edges. Faces with two equal corners or without a seed go away."""
+    _, _, source = dijkstra(graph, directed=False, indices=seeds, min_only=True, return_predecessors=True)
+    faces = source[mesh.faces]
+    keep = (faces >= 0).all(1) & (faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])
+    faces = faces[keep]
+    _, first = np.unique(np.sort(faces, axis=1), axis=0, return_index=True)
+    return faces[np.sort(first)]
+
+
+def cluster(mesh, target, values):
+    """Simplification without QEM (vertex clustering): keep the vertices with the highest values, and move each other
+    vertex to the nearest kept vertex along the edges. A binary search finds the largest number of kept vertices
+    that gives at most `target` faces. The kept vertices stay at their original positions."""
+    edges = mesh.edges_unique
+    length = np.maximum(mesh.edges_unique_length, 1e-12)  # a zero weight is no edge for scipy
+    n = len(mesh.vertices)
+    graph = coo_matrix((length, (edges[:, 0], edges[:, 1])), shape=(n, n)).tocsr()
+    order = np.argsort(-np.asarray(values), kind="stable")
+    low, high, best = 1, n, None
+    while low <= high:
+        k = (low + high) // 2
+        faces = _clustered_faces(mesh, graph, order[:k])
+        if len(faces) <= target:
+            if len(faces) > 0:
+                best = faces
+            low = k + 1
+        else:
+            high = k - 1
+    if best is None:  # no count of kept vertices gives between 1 and `target` faces
+        best = _clustered_faces(mesh, graph, order[:low])
+    result = trimesh.Trimesh(mesh.vertices, best, process=False)
+    result.remove_unreferenced_vertices()
+    return normalize(result)
+
+
 def original_features(mesh, invariant=False):
     """Features of each vertex of the original mesh.
 
@@ -103,14 +143,16 @@ def feature_count(invariant=False):
 class WeightNet(nn.Module):
     """Gives the value of each vertex of the original for `simplify`. The start is 0 for all vertices (equal weights)."""
 
-    def __init__(self, in_features, hidden=16, layers=2, max_log=MAX_LOG):
+    def __init__(self, in_features, hidden=16, layers=2, max_log=MAX_LOG, zero_head=True):
         super().__init__()
         self.max_log = float(max_log)
         self.encoder = nn.Sequential(nn.Linear(in_features, hidden), nn.SiLU(), nn.Linear(hidden, hidden))
         self.layers = nn.ModuleList(Layer(hidden) for _ in range(layers))
         self.head = nn.Linear(hidden, 1)
-        nn.init.zeros_(self.head.weight)
-        nn.init.zeros_(self.head.bias)
+        # "select" needs a random start: equal values give an arbitrary choice of the kept vertices.
+        if zero_head:
+            nn.init.zeros_(self.head.weight)
+            nn.init.zeros_(self.head.bias)
 
     def forward(self, features, edges):
         h = self.encoder(features)
@@ -156,7 +198,18 @@ def predict(net, sample):
         return net(sample["features"], sample["edges"]).numpy()
 
 
-def run_mesh(net, sample):
+def prior(sample, name):
+    """A rule without a network for "select": the length of the vector to the mean of the neighbours plus half the
+    log vertex area (standardized features). It was the best simple rule on the train meshes."""
+    if name is None:
+        return 0.0
+    f = sample["features"].numpy()
+    return np.linalg.norm(f[:, 3:6], axis=1) + 0.5 * f[:, 10]
+
+
+def run_mesh(net, sample, method="meshlab", prior_name=None):
+    if method == "select":
+        return cluster(sample["original"], sample["target"], predict(net, sample) + prior(sample, prior_name))
     return simplify(sample["original"], sample["target"], predict(net, sample))
 
 
@@ -170,21 +223,28 @@ def _init_worker(root, names, settings):
     _WORKER["samples"] = {name: load_sample(root, index[name], settings["invariant"], settings["vertex_chamfer"])
                           for name in names}
     _WORKER["net"] = WeightNet(feature_count(settings["invariant"]), settings["hidden"], settings["layers"])
+    _WORKER["settings"] = settings
 
 
 def _fitness(task):
     theta, names = task
     net = _WORKER["net"]
     vector_to_parameters(torch.as_tensor(theta), net.parameters())
-    return float(np.mean([relative(s, proxy(s, run_mesh(net, s))) for s in (_WORKER["samples"][n] for n in names)]))
+    settings = _WORKER["settings"]
+    scores = [relative(s, proxy(s, run_mesh(net, s, settings["method"], settings["prior"])))
+              for s in (_WORKER["samples"][n] for n in names)]
+    # The ratios of "select" go from 1 to more than 100, so the log stops a few meshes from deciding the score.
+    return float(np.mean(np.log(scores)) if settings["log_fitness"] else np.mean(scores))
 
 
 def train_es(codename, root, out, generations=400, population=32, sigma=0.05, lr=0.02, batch=8, hidden=16, layers=2,
              invariant=False, vertex_chamfer=False, eval_every=20, deadline_hours=None, workers=None, seed=0,
-             final_names=None):
+             final_names=None, method="meshlab", prior_name=None, log_fitness=False):
     """OpenAI-ES with antithetic pairs, rank shaping and Adam. The best tune score selects the parameters.
 
     batch=None uses all train meshes in each generation, so the score of a generation has less noise.
+    method: "meshlab" (weighted QEM of MeshLab) or "select" (vertex clustering, no QEM).
+    prior_name: "select" only; "lap-area" adds the rule of `prior` to the network output. log_fitness: mean of the log ratios.
     """
     start = time.time()
     out = Path(out) / codename
@@ -192,14 +252,15 @@ def train_es(codename, root, out, generations=400, population=32, sigma=0.05, lr
     index = prepare(root)
     tune = sorted(tune_names(index))
     train = sorted(r["name"] for r in index if r["split"] == "train" and r["name"] not in tune)
-    settings = dict(invariant=invariant, hidden=hidden, layers=layers, vertex_chamfer=vertex_chamfer)
+    settings = dict(invariant=invariant, hidden=hidden, layers=layers, vertex_chamfer=vertex_chamfer, method=method,
+                    prior=prior_name, log_fitness=log_fitness)
     config = dict(codename=codename, generations=generations, population=population, sigma=sigma, lr=lr, batch=batch,
                   seed=seed, **settings)
     (out / "config.json").write_text(json.dumps(config, indent=2))
 
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    net = WeightNet(feature_count(invariant), hidden, layers)
+    net = WeightNet(feature_count(invariant), hidden, layers, zero_head=method == "meshlab" or prior_name is not None)
     theta = parameters_to_vector(net.parameters()).detach().numpy().astype(np.float64)
     m, v = np.zeros_like(theta), np.zeros_like(theta)
     half = population // 2
@@ -253,9 +314,12 @@ def final_evaluation(run, root, guard=True, names=None, out_name="final.csv"):
 
     The guard is a step of the compression (it has the original): it keeps the output of the network only if
     neither the Chamfer distance nor the RMSE angle is worse than without the network. It costs 0 bytes,
-    because the stored file is the output mesh itself.
+    because the stored file is the output mesh itself. The method "select" has no guard: it must show the
+    network without QEM.
     """
     net, config = load_net(run)
+    method, prior_name = config.get("method", "meshlab"), config.get("prior")
+    guard = guard and method == "meshlab"
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for row in prepare(root):
@@ -264,14 +328,18 @@ def final_evaluation(run, root, guard=True, names=None, out_name="final.csv"):
             original_path = Path(root) / "meshes" / row["name"] / "original.ply"
             sample = load_sample(root, row, config["invariant"])
             scores = {}
-            for method, mesh in [("meshlab10", simplify(sample["original"], sample["target"])), ("net10", run_mesh(net, sample))]:
-                save_ply(mesh, Path(tmp) / f"{method}.ply")
-                scores[method] = evaluate(original_path, Path(tmp) / f"{method}.ply")
+            meshes = [("meshlab10", simplify(sample["original"], sample["target"])),
+                      ("net10", run_mesh(net, sample, method, prior_name))]
+            if prior_name:
+                meshes.append(("rule10", cluster(sample["original"], sample["target"], prior(sample, prior_name))))
+            for name, mesh in meshes:
+                save_ply(mesh, Path(tmp) / f"{name}.ply")
+                scores[name] = evaluate(original_path, Path(tmp) / f"{name}.ply")
             use_net = scores["net10"]["chamfer"] <= scores["meshlab10"]["chamfer"] and \
                 scores["net10"]["rmse_angle_deg"] <= scores["meshlab10"]["rmse_angle_deg"]
             scores["net10-guard"] = scores["net10" if use_net or not guard else "meshlab10"]
-            for method, values in scores.items():
-                rows.append(dict(name=row["name"], split=row["split"], method=method, **values))
+            for name, values in scores.items():
+                rows.append(dict(name=row["name"], split=row["split"], method=name, **values))
             print(row["name"], {k: round(s["chamfer"], 2) for k, s in scores.items()}, flush=True)
     with open(Path(run) / out_name, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
