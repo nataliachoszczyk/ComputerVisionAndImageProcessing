@@ -5,6 +5,7 @@
 | Date | Job | Link | Comment | Status |
 |---|---|---|---|---|
 | 2026-12-16 | data-v1 | [sigk-p5-data-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v1) | Convert all recordings to windows of shape [48, 15, 3], CPU. Output: `motions.npz` and `recordings.csv`. Result: 12074 walk and 397 jump windows for training, 942 walk and 91 jump windows for the test. 15 min. | complete |
+| 2026-12-16 | train-v1ab | [sigk-p5-train-v1ab](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v1ab) | 50000 steps: `train-v1a` (base), `train-v1b` (no velocity loss). It also trains `encoder.pt` for FMD. | running |
 
 ## Log
 
@@ -32,3 +33,14 @@
 - Add the split and `prepare` to `data.py`. The test subjects are 7, 13, 35, 82, 83, 104, 139, 141 and 142. No subject is in the two parts.
 - Add the job `data-v1`. A local test with 12 recordings of each motion passes.
 - Add the list of the recordings of `data-v1` in `results/data-v1/`. The file `motions.npz` stays on Kaggle.
+- Add `model.py`: a DDPM with 100 steps and a transformer that predicts the clean motion. The text of the user gives the label `walk` or `jump`.
+- Add `metrics.py`. The task does not define these details, so the report must tell them:
+  - FMD uses the 32 latent features of an autoencoder. The train set is its only training data. All experiments use the same encoder file.
+  - MPJPE is the error between each test motion and the nearest of 500 generated motions, in mm.
+  - Var is the variance between the generated motions, in cm^2.
+  - The row `train` of the table has the metrics of real train motions. It is the reference value.
+- Add `training.py`: training, evaluation, and the generation of a GIF from a text.
+  - Each batch has 50% walk and 50% jump. A left-right mirror gives more variety.
+  - The evaluations during the training compare with the train set. Only the final evaluation uses the test set.
+- Do a local CPU test with a small model, 1500 steps and 1048 train windows. All steps work. The bone lengths change by approximately 5 mm in time. The jumps are not good after this short training.
+- Add the job `train-v1ab`.
