@@ -159,7 +159,8 @@ Tabela ma postać z polecenia. Wiersz `_decimate_mesh` to wynik `decimate_mesh`,
 ## 5. Wnioski
 
 - **Sama siatka po QEM nie wystarcza do jej poprawy.** Dekoder bez kodów uczy się siatek treningowych na pamięć. Dopiero kody z oryginału i losowe obroty dają poprawę na nowych siatkach. Sieć nie odtwarza jednak części, które QEM już usunął.
-- **Algorytm upraszczania ma większe znaczenie niż sieć.** Sama zamiana QEM z trimesh na QEM z MeshLab daje więcej niż każda z sieci. Sieć bez QEM jest gorsza od MeshLaba bez sieci.
+- **Algorytm upraszczania ma większe znaczenie niż sieć.** Sama zamiana QEM z trimesh na QEM z MeshLab daje więcej niż każda z sieci.
+- **Sieć bez QEM nie uogólnia.** Na siatkach treningowych jest lepsza od MeshLaba bez sieci, a na testowych gorsza we wszystkich metrykach. Grupowanie wierzchołków nie ustawia ich tak dobrze jak QEM.
 - **Sieć na oryginale pomaga na części siatek.** Wagi chronią elementy, które QEM bez wag usuwa. Trening ES jest jednak niestabilny, a bez strażnika sieć psuje niektóre siatki.
 - **Kątowe RMSE w dużej części nie zależy od metody.** Cienkie płyty dają błędy ok. 180°, których nie usuwa ani przesuwanie wierzchołków, ani odwracanie ścian.
 - **Dwie postacie Chamfera mogą dać różne wnioski.** Rozwiązanie 2 jest lepsze od `decimate_mesh` w obu postaciach, a rozwiązanie 1 tylko w postaci z powierzchni. Średnią Chamfera z powierzchni zdominowała jedna siatka (`table_0490`), dlatego podajemy też medianę.
