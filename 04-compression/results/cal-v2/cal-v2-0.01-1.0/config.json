@@ -1,0 +1,23 @@
+{
+  "codename": "cal-v2-0.01-1.0",
+  "device": "cuda:1",
+  "variant": "b",
+  "mode": "opt",
+  "code_size": 2,
+  "use_position": true,
+  "layers": 3,
+  "hidden": 64,
+  "max_step": 0.1,
+  "normal_loss": "angle",
+  "w_normal": 0.01,
+  "w_smooth": 1.0,
+  "steps": 20000,
+  "batch": 4,
+  "samples": 4096,
+  "lr": 0.001,
+  "eval_every": 1000,
+  "opt_steps": 1000,
+  "seed": 0,
+  "deadline_hours": 1,
+  "names": "{'bed_0547', 'dresser_0272', 'chair_0976', 'desk_0228', 'table_0436', 'night_stand_0258', 'toilet_0388', 'bathtub_0147', 'monitor_0555', 'sofa_0770'}"
+}

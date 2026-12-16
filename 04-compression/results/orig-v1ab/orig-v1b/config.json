@@ -1,0 +1,12 @@
+{
+  "codename": "orig-v1b",
+  "generations": 500,
+  "population": 32,
+  "sigma": 0.05,
+  "lr": 0.02,
+  "batch": 8,
+  "seed": 0,
+  "invariant": true,
+  "hidden": 16,
+  "layers": 2
+}
