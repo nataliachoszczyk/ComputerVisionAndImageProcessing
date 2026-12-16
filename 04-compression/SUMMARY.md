@@ -5,7 +5,7 @@ Celem jest zmniejszenie siatek 3D z ModelNet10_small do ok. 10% ścian przy jak 
 1. **Poprawa wyniku `decimate_mesh`.** Każdy trójkąt siatki po `decimate_mesh` dzielimy na 4. Koder zapisuje dla każdego wierzchołka kod z oryginału (8 bajtów), a dekoder przesuwa wierzchołki bliżej oryginału (pomysł z metody Neural Progressive Meshes).
 2. **MeshLab + sieć, rozwiązanie końcowe.** Sieć analizuje oryginalną siatkę i przypisuje wagę każdemu wierzchołkowi. QEM z biblioteki MeshLab upraszcza siatkę do 10% ścian i dłużej zachowuje wierzchołki z dużą wagą. Zapisany plik to sama uproszczona siatka.
 
-**Sieć bez QEM.** Sprawdziliśmy też wariant, w którym sieć sama wybiera wierzchołki do zachowania, a pozostałe wierzchołki łączy z najbliższym zachowanym (bez QEM). Na siatkach treningowych był lepszy od MeshLaba, a na testowych wyraźnie gorszy (tabela „Wynik”). Przy 30 siatkach treningowych sieć nie uogólnia, a grupowanie wierzchołków nie ustawia ich tak dobrze jak QEM. Dlatego w obu rozwiązaniach sieć współpracuje z QEM.
+Sprawdziliśmy też sieć, która upraszcza siatkę bez QEM (sekcja 3). Wypadła gorzej od MeshLaba bez sieci, dlatego w obu rozwiązaniach sieć współpracuje z QEM.
 
 ## Wynik
 
@@ -37,15 +37,21 @@ Każdą siatkę, także oryginał, czyści i normalizuje do [−1, 1]³ ten sam 
 
 ## 2. Metryki
 
-- **Stopień kompresji:** rozmiar `original.ply` / rozmiar pliku zapisanego. W rozwiązaniu 1 plik zapisany to siatka bazowa z kodami (sekcja 3.1). Rozmiar pliku nie obejmuje wag dekodera, bo dekoder jest wspólny dla wszystkich siatek, tak jak program do odczytu pliku.
+- **Stopień kompresji:** rozmiar `original.ply` / rozmiar pliku zapisanego. W rozwiązaniu 1 plik zapisany to siatka bazowa z kodami (sekcja 4.1). Rozmiar pliku nie obejmuje wag dekodera, bo dekoder jest wspólny dla wszystkich siatek, tak jak program do odczytu pliku.
 - **Chamfer:** suma kwadratów odległości do najbliższego punktu w obie strony, w dwóch postaciach:
   - **wierzchołki (metryka główna):** wszystkie wierzchołki obu siatek. Wynik jest deterministyczny. Ta postać nie widzi błędów wewnątrz ścian i nagradza siatki, które zachowują wierzchołki oryginału.
   - **powierzchnia:** 10 000 punktów losowanych z powierzchni każdej siatki ze stałym ziarnem. Ta postać ocenia cały kształt, ale ma szum losowania (oryginał porównany z samym sobą daje ok. 10).
 - **Kątowe RMSE:** `compute_normal_error` z polecenia bez zmian, ze stałym ziarnem. Ta metryka jest bardzo czuła na cienkie płyty. Tam najbliższa ściana uproszczonej siatki często leży po drugiej stronie płyty, co daje błąd ok. 180°. Takie próbki to 10–26% wszystkich i dają większość RMSE.
 
-## 3. Rozwiązanie 1: sieć poprawia wynik `decimate_mesh`
+## 3. Sieć bez QEM
 
-### 3.1 Metoda
+**Metoda.** Ta sama sieć co w rozwiązaniu 2 (sekcja 5.1) daje ocenę każdego wierzchołka oryginału. Zostają wierzchołki z najwyższą oceną, w oryginalnych pozycjach. Każdy pozostały wierzchołek przechodzi do najbliższego zostawionego wzdłuż krawędzi siatki (grupowanie wierzchołków). Liczbę zostawionych wierzchołków dobiera wyszukiwanie binarne, tak aby siatka miała ok. 10% ścian. Trening jak w rozwiązaniu 2 (ES, 600 generacji).
+
+**Wynik** (wiersz „Sieć bez QEM” w tabeli „Wynik”). Na siatkach treningowych sieć była lepsza od MeshLaba bez sieci (mediana Chamfera z wierzchołków 12.3 wobec 14.6), a na testowych gorsza we wszystkich metrykach. Przy 30 siatkach treningowych sieć nie uogólnia. Grupowanie nie przesuwa wierzchołków w najlepsze miejsce, a QEM to robi. Dlatego odrzuciliśmy ten wariant.
+
+## 4. Rozwiązanie 1: sieć poprawia wynik `decimate_mesh`
+
+### 4.1 Metoda
 
 **Kompresja (koder ma oryginał):**
 
@@ -62,11 +68,11 @@ Siatka po dekompresji ma 4 razy więcej ścian niż siatka bazowa, więc rozwią
 
 **Trening:** Chamfer + kąt między normalnymi + gładkość przesunięć, losowe obroty siatek, 40 000 kroków AdamW. Sieć trenujemy na bazie z 2.5% ścian, bo tam jest najwięcej do poprawy, a używamy na bazie z 10% ścian.
 
-### 3.2 Eksperymenty
+### 4.2 Eksperymenty
 
 W 6 rundach na siatkach tune (szczegóły w `WORKLOG.md`) sprawdziliśmy sam dekoder, kody z oryginału, obroty, rozmiar kodu i postać straty. Sam dekoder uczy się siatek treningowych na pamięć. Poprawę daje dopiero koder z 8 kodami i losowe obroty.
 
-### 3.3 Wyniki na zbiorze testowym
+### 4.3 Wyniki na zbiorze testowym
 
 Strażnik przepuszcza sieć tylko na 2 z 10 siatek:
 
@@ -79,12 +85,12 @@ Na pozostałych siatkach wynikiem jest siatka `decimate_mesh` z poprawioną orie
 
 *Dwie siatki testowe, na których strażnik przepuszcza sieć.*
 
-## 4. Rozwiązanie 2: MeshLab + sieć na oryginale
+## 5. Rozwiązanie 2: MeshLab + sieć na oryginale
 
 Rozwiązanie 1 ma dwa ograniczenia, które wynikają z `decimate_mesh`: QEM z trimesh często nie osiąga 10% ścian, a sieć nie odtwarza części, które QEM już usunął. Rozwiązanie 2 zmienia więc algorytm upraszczania na QEM z MeshLab, a sieć pracuje na oryginale, zanim QEM cokolwiek usunie.
 
 
-### 4.1 Metoda
+### 5.1 Metoda
 
 **Kompresja:**
 
@@ -102,7 +108,7 @@ MeshLab przelicza wartości na wagi liniowo od ich minimum do maksimum. Dlatego 
 
 **Trening:** kolejność zapadania krawędzi nie jest różniczkowalna, więc sieć uczy się strategią ewolucyjną (OpenAI-ES: pary symetrycznych zaburzeń, ranking wyników, Adam). Populacja 32, σ = 0.05, lr 0.02, 8 losowych siatek treningowych na generację, 500 generacji. Funkcja celu to szybka postać Chamfera i kąta jako iloraz do MeshLab bez wag. CPU Kaggle, 4 rdzenie.
 
-### 4.2 Eksperymenty
+### 5.2 Eksperymenty
 
 Wynik tune to iloraz szybkich metryk do MeshLab bez wag (mniej niż 1 = lepiej). Pozostałe kolumny to średnie metryk z polecenia na 10 siatkach tune, ze strażnikiem.
 
@@ -117,7 +123,7 @@ Wynik tune to iloraz szybkich metryk do MeshLab bez wag (mniej niż 1 = lepiej).
 - Trening ES jest niestabilny: w `orig-v1a` wynik tune waha się między 0.88 a 1.35. Przy 30 siatkach na generację wynik na treningu spada równomiernie, ale wynik tune nadal się waha.
 - `orig-v2b` ma wynik tune w innej skali (trzy ilorazy), więc warianty porównujemy metrykami z polecenia. `orig-v1a` jest najlepszy we wszystkich trzech, dlatego jest modelem końcowym.
 
-### 4.3 Wyniki na zbiorze testowym
+### 5.3 Wyniki na zbiorze testowym
 
 Tabela ma postać z polecenia. Wiersz `_decimate_mesh` to wynik `decimate_mesh`, wiersz `_net` to wynik MeshLab z wagami sieci i strażnikiem. Chamfer to postać z wierzchołków. Średnie i porównanie z MeshLab bez sieci podaje tabela „Wynik” na początku raportu.
 
@@ -156,11 +162,10 @@ Tabela ma postać z polecenia. Wiersz `_decimate_mesh` to wynik `decimate_mesh`,
 
 *Kolumny: oryginał, `decimate_mesh`, MeshLab bez sieci, MeshLab z wagami sieci i strażnikiem.*
 
-## 5. Wnioski
+## 6. Wnioski
 
 - **Sama siatka po QEM nie wystarcza do jej poprawy.** Dekoder bez kodów uczy się siatek treningowych na pamięć. Dopiero kody z oryginału i losowe obroty dają poprawę na nowych siatkach. Sieć nie odtwarza jednak części, które QEM już usunął.
 - **Algorytm upraszczania ma większe znaczenie niż sieć.** Sama zamiana QEM z trimesh na QEM z MeshLab daje więcej niż każda z sieci.
-- **Sieć bez QEM nie uogólnia.** Na siatkach treningowych jest lepsza od MeshLaba bez sieci, a na testowych gorsza we wszystkich metrykach. Grupowanie wierzchołków nie ustawia ich tak dobrze jak QEM.
 - **Sieć na oryginale pomaga na części siatek.** Wagi chronią elementy, które QEM bez wag usuwa. Trening ES jest jednak niestabilny, a bez strażnika sieć psuje niektóre siatki.
 - **Kątowe RMSE w dużej części nie zależy od metody.** Cienkie płyty dają błędy ok. 180°, których nie usuwa ani przesuwanie wierzchołków, ani odwracanie ścian.
 - **Dwie postacie Chamfera mogą dać różne wnioski.** Rozwiązanie 2 jest lepsze od `decimate_mesh` w obu postaciach, a rozwiązanie 1 tylko w postaci z powierzchni. Średnią Chamfera z powierzchni zdominowała jedna siatka (`table_0490`), dlatego podajemy też medianę.

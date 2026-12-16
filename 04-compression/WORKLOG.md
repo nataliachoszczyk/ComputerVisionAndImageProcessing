@@ -466,3 +466,8 @@ Rules to keep (the same as for the current method):
 - Solution 1 has one render, `test-meshes-final-aplus.png`, with the 2 test meshes that the guard lets through (`desk_0255`, `toilet_0393`). Remove `test-meshes-final-aplus-1.png` and `-2.png`.
 - Remove the section "Pliki" from `SUMMARY.md`. The reports of projects 1 and 2 do not have it.
 - Add the bullet "Sieć bez QEM nie uogólnia" to "Wnioski" in `SUMMARY.md`.
+- Correct the last change: the user wants a separate section for the network without QEM, not a bullet in "Wnioski".
+  - Remove the bullet "Sieć bez QEM nie uogólnia" from "Wnioski".
+  - Add the short section "3. Sieć bez QEM" before the two solutions: the method and the result in two paragraphs. The table "Wynik" has the numbers.
+  - The paragraph at the top of the report is now one sentence with a link to section 3.
+  - Solution 1 is section 4, solution 2 is section 5, "Wnioski" is section 6.
