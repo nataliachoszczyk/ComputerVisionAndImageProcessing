@@ -1,0 +1,16 @@
+{
+  "codename": "sel-v1b",
+  "generations": 600,
+  "population": 32,
+  "sigma": 0.05,
+  "lr": 0.02,
+  "batch": null,
+  "seed": 0,
+  "invariant": false,
+  "hidden": 16,
+  "layers": 2,
+  "vertex_chamfer": false,
+  "method": "select",
+  "prior": null,
+  "log_fitness": true
+}
