@@ -96,9 +96,9 @@ def task_table(methods, out_md):
     Path(out_md).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def make_report(run, root, out, baselines_csv, modes=(("a+", "A+"), ("b", "B"))):
+def make_report(run, root, out, baselines_csv, modes=(("a+", "A+"), ("b", "B")), only=None):
     """All results of the report for one trained run of training.py and each mode (base mesh): final scores,
-    the table of the task and renders of the 10 test meshes."""
+    the table of the task and renders of the 10 test meshes. only: render these test meshes in one figure."""
     from training import final_evaluation
 
     run, root, out = Path(run), Path(root), Path(out)
@@ -117,10 +117,12 @@ def make_report(run, root, out, baselines_csv, modes=(("a+", "A+"), ("b", "B")))
         base = variant == "b"
         columns = ["original", "QEM 10% (task)", *(["stored base (QEM 2.5%)"] if base else []), "network output"]
         output = lambda n: run / tag / (f"{n}.ply" if final.used_network[n] else f"plain/{n}.ply")
-        for k, part in enumerate([names[:5], names[5:]]):
+        parts = {f"test-meshes-{tag}.png": only} if only else \
+            {f"test-meshes-{tag}-{k + 1}.png": part for k, part in enumerate([names[:5], names[5:]])}
+        for file, part in parts.items():
             mesh_grid([(n, [meshes / n / "original.ply", meshes / n / "qem10.ply",
                             *([meshes / n / "qem025.ply"] if base else []), output(n)])
-                       for n in part], columns, out / f"test-meshes-{tag}-{k + 1}.png")
+                       for n in part], columns, out / file)
 
 
 def report_plot(results, out):
@@ -129,8 +131,9 @@ def report_plot(results, out):
     results = Path(results)
     meshlab = results / "orig-v1ab" / "orig-v1a" / "final-local.csv"
     aplus = results / "enc-v4ab" / "enc-v4b"
+    select = results / "sel-v1ab" / "sel-v1a" / "final.csv"
     points = {"solution 1: network on decimate_mesh": (test_rows(aplus / "final-aplus.csv"), "ratio_stored"),
-              "solution 1, base mesh with 2.5% of the faces": (test_rows(aplus / "final-b.csv"), "ratio_stored"),
+              "network without QEM": (test_rows(select, "net10"), "ratio"),
               "MeshLab QEM without a network": (test_rows(meshlab, "meshlab10"), "ratio"),
               "solution 2: MeshLab + network": (test_rows(meshlab, "net10-guard"), "ratio")}
     rate_distortion(results / "qem-curve" / "qem-curve.csv", points, Path(out) / "rate-distortion.png")

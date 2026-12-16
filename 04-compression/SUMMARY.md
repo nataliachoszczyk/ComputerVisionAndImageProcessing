@@ -5,7 +5,7 @@ Celem jest zmniejszenie siatek 3D z ModelNet10_small do ok. 10% ścian przy jak 
 1. **Poprawa wyniku `decimate_mesh`.** Każdy trójkąt siatki po `decimate_mesh` dzielimy na 4. Koder zapisuje dla każdego wierzchołka kod z oryginału (8 bajtów), a dekoder przesuwa wierzchołki bliżej oryginału (pomysł z metody Neural Progressive Meshes).
 2. **MeshLab + sieć, rozwiązanie końcowe.** Sieć analizuje oryginalną siatkę i przypisuje wagę każdemu wierzchołkowi. QEM z biblioteki MeshLab upraszcza siatkę do 10% ścian i dłużej zachowuje wierzchołki z dużą wagą. Zapisany plik to sama uproszczona siatka.
 
-**Dlaczego sieć nie upraszcza siatki sama.** Metody, w których sieć sama wybiera wierzchołki i buduje trójkąty, uczą się na tysiącach siatek, a my mamy 30 siatek treningowych. ModelNet to głównie siatki CAD z ostrymi krawędziami i cienkimi elementami, które klasyczny QEM dobrze zachowuje. Dlatego w obu rozwiązaniach sieć współpracuje z QEM: poprawia jego wynik (rozwiązanie 1) albo steruje kolejnością upraszczania (rozwiązanie 2). Próbę sieci bez QEM opisuje sekcja 5.
+Sprawdziliśmy też sieć, która upraszcza siatkę bez QEM (sekcja 5). Wypadła gorzej od MeshLaba bez sieci, dlatego w obu rozwiązaniach sieć współpracuje z QEM.
 
 ## Wynik
 
@@ -15,15 +15,17 @@ Celem jest zmniejszenie siatek 3D z ModelNet10_small do ok. 10% ścian przy jak 
 |---|---:|---:|---:|---:|
 | `decimate_mesh` (QEM 10%, baseline) | 27.85 / 10.12 | 292.6 / 31.8 | 57.2° / 52.2° | 5.48 / 6.09 |
 | Rozwiązanie 1: poprawa wyniku `decimate_mesh` | 28.25 / 9.05 | 278.5 / 31.9 | 55.3° / 51.6° | 5.26 / 5.78 |
+| Sieć bez QEM | 19.36 / 22.00 | 126.9 / 28.1 | 63.2° / 63.0° | 9.02 / 9.15 |
 | MeshLab QEM 10% bez sieci | 11.87 / 10.37 | 55.9 / 13.6 | 53.1° / 43.2° | 9.22 / 9.30 |
 | **Rozwiązanie 2: MeshLab + sieć** | **11.03 / 8.10** | **31.7 / 13.6** | **52.1° / 42.6°** | **9.21 / 9.41** |
 
 - **Rozwiązanie 1** poprawia Chamfer z powierzchni i kąt, ale plik jest większy o ok. 4%, a średni Chamfer z wierzchołków jest minimalnie gorszy.
-- **Rozwiązanie 2** jest w średniej lepsze od `decimate_mesh` we wszystkich metrykach, a plik jest średnio o 40% mniejszy. Większość tej przewagi daje jednak sam MeshLab (wiersz 3). Wkład sieci to różnica między wierszami 3 i 4.
+- **Sieć bez QEM** ma od `decimate_mesh` lepszy średni Chamfer i mniejszy plik, ale gorszy kąt. Od MeshLaba bez sieci jest gorsza we wszystkich metrykach.
+- **Rozwiązanie 2** jest w średniej lepsze od `decimate_mesh` we wszystkich metrykach, a plik jest średnio o 40% mniejszy. Większość tej przewagi daje jednak sam MeshLab (wiersz 4). Wkład sieci to różnica między wierszami 4 i 5.
 
 ![Jakość względem stopnia kompresji](results/summary/rate-distortion.png)
 
-*Średnie na 10 siatkach testowych. Szara linia: `decimate_mesh` z celem 50%, 30%, 20%, 10%, 5% i 2.5% ścian (od lewej). Punkty 5% i 2.5% się pokrywają, bo QEM daje dla nich te same siatki. Na 4 siatkach (`bathtub_0154`, `chair_0984`, `desk_0255`, `table_0490`) QEM zatrzymuje się na tej samej liczbie ścian dla każdego celu. Gwiazdki: oba rozwiązania, rozwiązanie 1 z bazą 2.5% ścian (sekcja 3.3) i MeshLab bez sieci.*
+*Średnie na 10 siatkach testowych. Szara linia: `decimate_mesh` z celem 50%, 30%, 20%, 10%, 5% i 2.5% ścian (od lewej). Punkty 5% i 2.5% się pokrywają, bo QEM daje dla nich te same siatki. Na 4 siatkach (`bathtub_0154`, `chair_0984`, `desk_0255`, `table_0490`) QEM zatrzymuje się na tej samej liczbie ścian dla każdego celu. Gwiazdki: oba rozwiązania, sieć bez QEM i MeshLab bez sieci.*
 
 ## 1. Dane
 
@@ -56,49 +58,26 @@ Każdą siatkę, także oryginał, czyści i normalizuje do [−1, 1]³ ten sam 
 
 **Dekompresja (bez oryginału):** dekoder dzieli trójkąty jak w kroku 3 i liczy cechy wierzchołków z samej siatki. Dokleja do nich kody i przez 3 warstwy przekazywania wiadomości daje przesunięcie każdego wierzchołka (najwyżej 0.1).
 
-Siatka po dekompresji ma 4 razy więcej ścian niż siatka bazowa. Rozwiązanie 1 zmniejsza więc plik do przechowania, a nie siatkę po odczycie. Na `desk_0255` wynik dekompresji ma nawet więcej ścian niż oryginał (656 przy 267).
+Siatka po dekompresji ma 4 razy więcej ścian niż siatka bazowa, więc rozwiązanie 1 zmniejsza tylko plik do przechowania. Bez podziału sieć nie poprawia QEM, bo każde przesunięcie wierzchołków QEM pogarsza kąt.
 
-Podział jest konieczny. Bez niego sieć nie poprawia QEM: QEM ustawia swoje wierzchołki już dobrze, a każde ich przesunięcie pogarsza kąt.
-
-Koder ma 39 tys. parametrów, dekoder 43 tys. Kodowanie i dekodowanie 10 siatek testowych trwa łącznie 0.2 s na CPU.
-
-**Trening:** strata składa się z trzech części:
-
-- Chamfer,
-- 0.05 × kąt² między normalnymi najbliższych punktów, bez par z kątem powyżej 90°,
-- 0.1 × kwadrat różnicy przesunięć sąsiednich wierzchołków.
-
-Każda siatka jest losowo obracana w każdym kroku. Trening trwa 40 000 kroków, z AdamW i 4 siatkami na krok. Sieć trenujemy na siatce bazowej z 2.5% ścian, bo tam jest najwięcej do poprawy. Sieć jest lokalna, więc bez nowego treningu działa też na bazie z 10% ścian.
+**Trening:** Chamfer + kąt między normalnymi + gładkość przesunięć, losowe obroty siatek, 40 000 kroków AdamW. Sieć trenujemy na bazie z 2.5% ścian, bo tam jest najwięcej do poprawy, a używamy na bazie z 10% ścian.
 
 ### 3.2 Eksperymenty
 
-Wynik tune to średnia ilorazów Chamfera z powierzchni i kąta do siatki bazowej bez sieci (mniej niż 1 = lepiej). Pełny opis wszystkich uruchomień zawiera `WORKLOG.md`.
-
-| Runda | Co sprawdzaliśmy | Najlepszy wynik | Wniosek |
-|---|---|---:|---|
-| 1 | sam dekoder, bez kodów | 1.00 | Sieć uczy się siatek treningowych na pamięć i nic nie poprawia na tune. |
-| 2 | koder z kodami | 1.00 | Bez obrotów kody nic nie zmieniają. |
-| 3 | obroty, strata kąta bez par > 90°, rozmiar kodu | 0.857 | Obroty są konieczne. 0 kodów: 0.987, 2 kody: 0.950, 8 kodów: 0.857. |
-| 4 | dłuższy trening, 16 kodów, większa sieć, ziarno | **0.834** | 8 kodów to najlepszy kompromis. Różnica między ziarnami sięga 0.025. |
-| 5–6 | waga i kierunek straty kątowej, strata płaskości | 0.856 | Żadna zmiana nie przebija rundy 4. |
-
-Model końcowy to najlepszy model z rundy 4. Na siatkach tune z bazą 10% ścian i strażnikiem daje on 0.827 (Chamfer) i 0.903 (kąt) względem `decimate_mesh` przy stopniu kompresji 4.84. `decimate_mesh` przy tym samym stopniu kompresji daje ok. 0.905 i 0.94.
+W 6 rundach na siatkach tune (szczegóły w `WORKLOG.md`) sprawdziliśmy sam dekoder, kody z oryginału, obroty, rozmiar kodu i postać straty. Sam dekoder uczy się siatek treningowych na pamięć. Poprawę daje dopiero koder z 8 kodami i losowe obroty.
 
 ### 3.3 Wyniki na zbiorze testowym
 
-Średnie podaje tabela „Wynik” na początku raportu. Pełna tabela dla każdej siatki: `results/summary/table-final-aplus.md`.
+Strażnik przepuszcza sieć tylko na 2 z 10 siatek:
 
-- **Strażnik przepuszcza sieć na 2 z 10 siatek:** `desk_0255` (stopień kompresji pliku zapisanego 1.61 → 1.29, Chamfer z powierzchni 243 → 132, kąt 102.8° → 92.9°) i `toilet_0393` (stopień kompresji 7.88 → 5.98, Chamfer z powierzchni 215 → 182). Na pozostałych wynikiem jest siatka `decimate_mesh` z poprawioną orientacją ścian. To zmniejsza RMSE na 6 siatkach (np. `sofa_0778`: 89.2° → 83.4°).
-- **Strażnik porównuje wynik sieci z siatką o poprawionej orientacji, a nie z `decimate_mesh`.** Dlatego 3 siatki są minimalnie gorsze od `decimate_mesh`: kąt na `bed_0610` (+0.16°) i Chamfer z powierzchni na `sofa_0778` i `table_0490`. Ten Chamfer zmienia się przy tej samej geometrii, bo odwrócenie ściany zmienia wylosowane punkty.
-- **Chamfer z wierzchołków rośnie na `desk_0255`** (0.95 → 8.05), choć Chamfer z powierzchni spada. Podział dodaje nowe wierzchołki, które leżą blisko powierzchni oryginału, ale daleko od jego wierzchołków.
+- `desk_0255`: Chamfer z powierzchni 243 → 132, kąt 102.8° → 92.9°, stopień kompresji 1.61 → 1.29,
+- `toilet_0393`: Chamfer z powierzchni 215 → 182, stopień kompresji 7.88 → 5.98.
 
-![Siatki testowe, rozwiązanie 1 (1/2)](results/summary/test-meshes-final-aplus-1.png)
+Na pozostałych siatkach wynikiem jest siatka `decimate_mesh` z poprawioną orientacją ścian. To zmniejsza kątowe RMSE na 6 siatkach. Pełna tabela: `results/summary/table-final-aplus.md`.
 
-![Siatki testowe, rozwiązanie 1 (2/2)](results/summary/test-meshes-final-aplus-2.png)
+![Siatki testowe, na których sieć zmienia kształt](results/summary/test-meshes-final-aplus.png)
 
-*Kolumny: oryginał, `decimate_mesh`, wynik dekompresji. Sieć zmienia kształt tylko na `desk_0255` i `toilet_0393`. Na pozostałych siatkach wynik różni się od `decimate_mesh` tylko orientacją części ścian, a cieniowanie używa |cos|, więc tej różnicy nie widać.*
-
-**Siatka bazowa z 2.5% ścian** zamiast 10% daje plik zapisany mniejszy o ok. 6% (stopień kompresji 5.83 zamiast 5.48). Ma jednak dużo gorszy Chamfer: z wierzchołków 78.0 zamiast 27.9, a z powierzchni (mediana) 81.9 zamiast 31.8. Sieć przesuwa tylko istniejące wierzchołki, więc nie odtwarza części usuniętych przez QEM. Pełna tabela: `results/summary/table-final-b.md`.
+*Dwie siatki testowe, na których strażnik przepuszcza sieć.*
 
 ## 4. Rozwiązanie 2: MeshLab + sieć na oryginale
 
@@ -177,42 +156,17 @@ Tabela ma postać z polecenia. Wiersz `_decimate_mesh` to wynik `decimate_mesh`,
 
 *Kolumny: oryginał, `decimate_mesh`, MeshLab bez sieci, MeshLab z wagami sieci i strażnikiem.*
 
-## 5. Próba bez QEM
+## 5. Sieć bez QEM
 
-Sprawdziliśmy też, czy sieć może upraszczać siatkę bez QEM.
+**Metoda.** Ta sama sieć co w rozwiązaniu 2 (sekcja 4.1) daje ocenę każdego wierzchołka oryginału. Zostają wierzchołki z najwyższą oceną, w oryginalnych pozycjach. Każdy pozostały wierzchołek przechodzi do najbliższego zostawionego wzdłuż krawędzi siatki (grupowanie wierzchołków). Liczbę zostawionych wierzchołków dobiera wyszukiwanie binarne, tak aby siatka miała ok. 10% ścian. Trening jak w rozwiązaniu 2 (ES, 600 generacji).
 
-**Metoda.** Sieć z rozwiązania 2 daje ocenę każdego wierzchołka oryginału. Zostają wierzchołki z najwyższą oceną, w oryginalnych pozycjach. Każdy pozostały wierzchołek przechodzi do najbliższego zostawionego wierzchołka wzdłuż krawędzi siatki (grupowanie wierzchołków). Trójkąty, które mają dwa rogi w tym samym wierzchołku, znikają. Liczbę zostawionych wierzchołków dobiera wyszukiwanie binarne, tak aby siatka miała ok. 10% ścian. Sieć poprawia prostą regułę: długość wektora do średniej sąsiadów plus 0.5 · log pola wokół wierzchołka. Trening jest taki sam jak w rozwiązaniu 2 (ES, 600 generacji).
-
-**Wynik.** 10 siatek testowych, średnia / mediana:
-
-| | Chamfer (wierzchołki) ↓ | Chamfer (powierzchnia) ↓ | Kątowe RMSE ↓ | Stopień kompresji ↑ |
-|---|---:|---:|---:|---:|
-| `decimate_mesh` | 27.85 / 10.12 | 292.6 / 31.8 | 57.2° / 52.2° | 5.48 / 6.09 |
-| Sama reguła | 58.63 / 43.37 | 109.2 / 64.9 | 70.7° / 71.0° | 9.10 / 9.26 |
-| Reguła + sieć | 19.36 / 22.00 | 126.9 / 28.1 | 63.2° / 63.0° | 9.02 / 9.15 |
-| MeshLab QEM 10% bez sieci | 11.87 / 10.37 | 55.9 / 13.6 | 53.1° / 43.2° | 9.22 / 9.30 |
-
-- Sieć poprawia regułę w Chamferze z wierzchołków (średnia ok. 3 razy, mediana ok. 2 razy) i w kącie. Średni Chamfer z powierzchni jest jednak gorszy.
-- Od `decimate_mesh` wynik ma lepszy średni Chamfer i mniejszy plik, ale gorszy kąt i gorszą medianę Chamfera z wierzchołków.
-- Od MeshLaba bez sieci wynik jest gorszy we wszystkich metrykach.
-- Na siatkach treningowych sieć była lepsza od MeshLaba (mediana Chamfera z wierzchołków 12.3 wobec 14.6), a na testowych nie. Przy 30 siatkach treningowych sieć nie uogólnia.
-
-Grupowanie wierzchołków nie przesuwa wierzchołków w najlepsze miejsce, a QEM to robi. Dlatego odrzuciliśmy ten wariant.
+**Wynik** (wiersz „Sieć bez QEM” w tabeli „Wynik”). Na siatkach treningowych sieć była lepsza od MeshLaba bez sieci (mediana Chamfera z wierzchołków 12.3 wobec 14.6), a na testowych gorsza we wszystkich metrykach. Przy 30 siatkach treningowych sieć nie uogólnia. Grupowanie nie przesuwa wierzchołków w najlepsze miejsce, a QEM to robi. Dlatego odrzuciliśmy ten wariant.
 
 ## 6. Wnioski
 
 - **Sama siatka po QEM nie wystarcza do jej poprawy.** Dekoder bez kodów uczy się siatek treningowych na pamięć. Dopiero kody z oryginału i losowe obroty dają poprawę na nowych siatkach. Sieć nie odtwarza jednak części, które QEM już usunął.
-- **Algorytm upraszczania ma większe znaczenie niż sieć.** Sama zamiana QEM z trimesh na QEM z MeshLab daje więcej niż każda z sieci. Sieć bez QEM (sekcja 5) jest gorsza od MeshLaba bez sieci.
+- **Algorytm upraszczania ma większe znaczenie niż sieć.** Sama zamiana QEM z trimesh na QEM z MeshLab daje więcej niż każda z sieci.
 - **Sieć na oryginale pomaga na części siatek.** Wagi chronią elementy, które QEM bez wag usuwa. Trening ES jest jednak niestabilny, a bez strażnika sieć psuje niektóre siatki.
 - **Kątowe RMSE w dużej części nie zależy od metody.** Cienkie płyty dają błędy ok. 180°, których nie usuwa ani przesuwanie wierzchołków, ani odwracanie ścian.
 - **Dwie postacie Chamfera mogą dać różne wnioski.** Rozwiązanie 2 jest lepsze od `decimate_mesh` w obu postaciach, a rozwiązanie 1 tylko w postaci z powierzchni. Średnią Chamfera z powierzchni zdominowała jedna siatka (`table_0490`), dlatego podajemy też medianę.
 - **Mało danych:** 30 siatek treningowych i 10 siatek tune. Różnica między ziarnami jest tego samego rzędu co część różnic między wariantami.
-
-## Pliki
-
-- `data.py`: pobranie danych, podział, `decimate_mesh` z polecenia, zapis PLY.
-- `metrics.py`: stopień kompresji, Chamfer (wierzchołki i powierzchnia), `compute_normal_error` z polecenia.
-- `model.py`, `training.py`: rozwiązanie 1 (koder, dekoder, trening, ewaluacja ze strażnikiem).
-- `simplify.py`: rozwiązanie 2 (sieć na oryginale, QEM z MeshLab z wagami, trening ES, ewaluacja) i próba bez QEM (sekcja 5).
-- `figures.py`: tabele, rendery, wykres jakości.
-- `jobs/`: joby Kaggle, `results/`: małe wyniki jobów, `WORKLOG.md`: historia pracy.
