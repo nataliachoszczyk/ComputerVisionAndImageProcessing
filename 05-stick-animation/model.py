@@ -4,7 +4,7 @@ import math
 import torch
 from torch import nn
 
-from data import FRAMES, MOTIONS, Joint
+from data import BONES, FRAMES, MOTIONS, Joint
 
 FEATURES = len(Joint) * 3
 
@@ -34,6 +34,12 @@ def to_motions(features):
     return motions
 
 
+def bone_lengths(motions):
+    """The length of each bone in each frame, in meters."""
+    start, end = zip(*BONES)
+    return (motions[..., list(start), :] - motions[..., list(end), :]).norm(dim=-1)
+
+
 class Denoiser(nn.Module):
     """Transformer with one token for each frame and one token for the diffusion step and the motion."""
 
@@ -57,11 +63,13 @@ class Denoiser(nn.Module):
 
 
 class MotionDiffusion(nn.Module):
-    """DDPM with a cosine noise schedule. The network predicts the clean motion."""
+    """DDPM with a cosine noise schedule. The network predicts the clean motion, or the noise for a comparison."""
 
-    def __init__(self, width=256, layers=6, heads=4, dropout=0.1, steps=100, drop_label=0.1, w_velocity=1.0):
+    def __init__(self, width=256, layers=6, heads=4, dropout=0.1, steps=100, drop_label=0.1, w_velocity=1.0,
+                 w_bone=0.0, predict_noise=False):
         super().__init__()
         self.steps, self.drop_label, self.w_velocity = steps, drop_label, w_velocity
+        self.w_bone, self.predict_noise = w_bone, predict_noise
         self.denoiser = Denoiser(width, layers, heads, dropout)
         self.register_buffer("mean", torch.zeros(FEATURES))
         self.register_buffer("std", torch.ones(FEATURES))
@@ -79,23 +87,39 @@ class MotionDiffusion(nn.Module):
         clean = (to_features(motions) - self.mean) / self.std
         step = torch.randint(self.steps, (len(clean),), device=clean.device)
         alpha_bar = self.alpha_bar[step, None, None]
-        noisy = alpha_bar.sqrt() * clean + (1 - alpha_bar).sqrt() * torch.randn_like(clean)
+        noise = torch.randn_like(clean)
+        noisy = alpha_bar.sqrt() * clean + (1 - alpha_bar).sqrt() * noise
         # Some samples have no label, so that the model can use guidance in the generation.
         label = torch.where(torch.rand(len(label), device=label.device) < self.drop_label, len(MOTIONS), label)
-        predicted = self.denoiser(noisy, step, label)
-        position = (predicted - clean).square().mean()
-        velocity = (predicted.diff(dim=1) - clean.diff(dim=1)).square().mean()
-        return position + self.w_velocity * velocity
+        with torch.autocast(clean.device.type, torch.float16, enabled=clean.device.type == "cuda"):
+            predicted = self.denoiser(noisy, step, label)
+        predicted = predicted.float()
+        if self.predict_noise:
+            return (predicted - noise).square().mean()
+        loss = (predicted - clean).square().mean()
+        if self.w_velocity:
+            loss = loss + self.w_velocity * (predicted.diff(dim=1) - clean.diff(dim=1)).square().mean()
+        if self.w_bone:
+            difference = bone_lengths(to_motions(predicted * self.std + self.mean)) - bone_lengths(motions)
+            loss = loss + self.w_bone * difference.square().mean()
+        return loss
+
+    def predict_clean(self, x, i, label):
+        """The clean motion that the network expects for the noisy motion x of step i."""
+        output = self.denoiser(x, torch.full_like(label, i), label)
+        if self.predict_noise:
+            # The division is not stable for the first steps, where x is almost only noise.
+            output = ((x - (1 - self.alpha_bar[i]).sqrt() * output) / self.alpha_bar[i].sqrt()).clamp(-8, 8)
+        return output
 
     @torch.no_grad()
     def sample(self, label, guidance=1.0):
         """Generate one motion for each label. A guidance above 1 makes the effect of the label stronger."""
         x = torch.randn(len(label), FRAMES, FEATURES, device=label.device)
         for i in reversed(range(self.steps)):
-            step = torch.full_like(label, i)
-            clean = self.denoiser(x, step, label)
+            clean = self.predict_clean(x, i, label)
             if guidance != 1:
-                free = self.denoiser(x, step, torch.full_like(label, len(MOTIONS)))
+                free = self.predict_clean(x, i, torch.full_like(label, len(MOTIONS)))
                 clean = free + guidance * (clean - free)
             if i == 0:
                 return to_motions(clean * self.std + self.mean)

@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-from data import MOTIONS, Joint
-from metrics import evaluate, load_encoder
+from data import MOTIONS, STRIDE, TUNE_SUBJECTS, Joint
+from metrics import evaluate, load_encoder, quality
 from model import MotionDiffusion, text_to_label
 from visualization import animate_skeletons
 
@@ -19,14 +19,27 @@ MIRROR = [Joint[j.name.replace("LEFT", "X").replace("RIGHT", "LEFT").replace("X"
 
 
 class Sampler:
-    """Random batches of the train set. Half of each batch is walk and half is jump, because jumps are rare."""
+    """Random batches of the train set. Half of each batch is walk and half is jump, because jumps are rare.
 
-    def __init__(self, path, device):
+    With `tune`, the tune subjects are not in the train set, so that they can select the settings of the model.
+    `dense` uses all windows of the jumps and not only each 12th frame. `scale` is the largest change of the body size.
+    """
+
+    def __init__(self, path, device, tune=False, dense=True, scale=0.0):
         file = np.load(path)
         motions, label, test = torch.from_numpy(file["motions"]), file["label"], file["test"]
-        self.device = device
-        self.train = [motions[(label == i) & ~test].to(device) for i in range(len(MOTIONS))]
-        self.test = [motions[(label == i) & test].to(device) for i in range(len(MOTIONS))]
+        tuned = np.isin(file["subject"], list(TUNE_SUBJECTS))
+        sparse = file["start"] % STRIDE == 0
+        self.device, self.scale = device, scale
+
+        def select(mask):
+            return [motions[(label == i) & mask].to(device) for i in range(len(MOTIONS))]
+
+        part = ~test & ~(tuned & tune)
+        self.train = select(part & (sparse | dense))
+        self.reference = select(part & sparse)
+        self.tune = select(tuned & sparse)
+        self.test = select(test)
 
     def batch(self, size):
         count = size // len(MOTIONS)
@@ -34,12 +47,13 @@ class Sampler:
         # The mirror gives more variety. The person looks to +X, so the mirror changes the sign of Y.
         mirrored = motions[:, :, MIRROR] * torch.tensor([1.0, -1.0, 1.0], device=self.device)
         motions = torch.where(torch.rand(len(motions), 1, 1, 1, device=self.device) < 0.5, mirrored, motions)
+        motions = motions * (1 + self.scale * (2 * torch.rand(len(motions), 1, 1, 1, device=self.device) - 1))
         return motions, torch.arange(len(MOTIONS), device=self.device).repeat_interleave(count)
 
     def train_subset(self, count):
         """The first `count` motions of a fixed random order, for the reference values."""
         generator = torch.Generator().manual_seed(0)
-        return [part[torch.randperm(len(part), generator=generator)[:count].to(self.device)] for part in self.train]
+        return [part[torch.randperm(len(part), generator=generator)[:count].to(self.device)] for part in self.reference]
 
 
 def generate(model, count, guidance=1.0, seed=0):
@@ -50,26 +64,35 @@ def generate(model, count, guidance=1.0, seed=0):
 
 
 def run_experiment(codename, data, encoder_path, output, device, steps=50000, batch=256, lr=2e-4, ema=0.999,
-                   eval_every=5000, guidance=1.0, deadline_hours=3.0, seed=0, samples=SAMPLES, **config):
-    """Train one model and write the results to output/codename. `config` has the arguments of MotionDiffusion."""
+                   eval_every=5000, guidances=(1.0,), deadline_hours=3.0, seed=0, samples=SAMPLES, tune=True, dense=True,
+                   scale=0.0, **config):
+    """Train one model and write the results to output/codename. `config` has the arguments of MotionDiffusion.
+
+    With `tune`, all metrics use the tune subjects. Without it, the model trains on all train subjects, and only the
+    final evaluation uses the test set.
+    """
     start = time.time()
     folder = Path(output) / codename
     folder.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(seed)
-    sampler = Sampler(data, device)
+    sampler = Sampler(data, device, tune, dense, scale)
     encoder = load_encoder(encoder_path, device)
     model = MotionDiffusion(**config).to(device)
     model.set_statistics(sampler.batch(4096)[0])
     average = copy.deepcopy(model).eval()
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    scaler = torch.amp.GradScaler(enabled="cuda" in str(device))
     reference = sampler.train_subset(samples)
+    real = sampler.tune if tune else sampler.test
     history, losses = [], []
     for step in range(1, steps + 1):
         loss = model.loss(*sampler.batch(batch))
         optimizer.zero_grad()
-        loss.backward()
+        scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
+        scaler.step(optimizer)
+        scaler.update()
         with torch.no_grad():
             decay = min(ema, step / (step + 10))
             for a, b in zip(average.parameters(), model.parameters()):
@@ -77,9 +100,8 @@ def run_experiment(codename, data, encoder_path, output, device, steps=50000, ba
         losses.append(loss.detach())
         late = time.time() - start > deadline_hours * 3600
         if step % eval_every == 0 or step == steps or late:
-            # The values during the training use the train set. The test set is only for the final evaluation.
             with torch.random.fork_rng(devices=[device] if "cuda" in str(device) else []):
-                rows = evaluate(generate(average, samples, guidance), reference, encoder)
+                rows = evaluate(generate(average, samples), sampler.tune if tune else reference, encoder)
             mean_loss = torch.stack(losses).mean().item()
             losses = []
             history += [dict(step=step, loss=mean_loss, minutes=(time.time() - start) / 60, **row) for row in rows]
@@ -89,10 +111,15 @@ def run_experiment(codename, data, encoder_path, output, device, steps=50000, ba
             torch.save(dict(config=config, state=average.state_dict()), folder / "model.pt")
         if late:
             break
-    generated = generate(average, samples, guidance, seed=1)
+    table = []
+    for guidance in guidances:
+        generated = generate(average, samples, guidance, seed=1)
+        table += [dict(source=codename, guidance=guidance, **row, **checks) for row, checks in
+                  zip(evaluate(generated, real, encoder), quality(generated, sampler.reference))]
     # The row "train" shows the values of real motions of other persons. It is the reference for a good model.
-    table = [dict(source=codename, **row) for row in evaluate(generated, sampler.test, encoder)]
-    table += [dict(source="train", **row) for row in evaluate(reference, sampler.test, encoder)]
+    # The row "real" shows the checks of the motions of the tune or test subjects.
+    table += [dict(source="train", **row) for row in evaluate(reference, real, encoder)]
+    table += [dict(source="real", motion=motion, **checks) for motion, checks in zip(MOTIONS, quality(real, sampler.reference))]
     table = pd.DataFrame(table)
     table.to_csv(folder / "summary.csv", index=False)
     print(table.to_string(), flush=True)

@@ -6,6 +6,41 @@
 |---|---|---|---|---|
 | 2026-12-16 | data-v1 | [sigk-p5-data-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v1) | Convert all recordings to windows of shape [48, 15, 3], CPU. Output: `motions.npz` and `recordings.csv`. Result: 12074 walk and 397 jump windows for training, 942 walk and 91 jump windows for the test. 15 min. | complete |
 | 2026-12-16 | train-v1ab | [sigk-p5-train-v1ab](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v1ab) | 50000 steps: `train-v1a` (base), `train-v1b` (no velocity loss). It also trains `encoder.pt` for FMD. | running |
+| 2026-12-16 | data-v2 | [sigk-p5-data-v2](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v2) | As `data-v1`, but the jump windows of the train set start at each second frame (and not at each 12th). The test windows do not change. CPU. | running |
+| 2026-12-16 | train-v2abcd | [sigk-p5-train-v2abcd](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v2abcd) | Tune subjects, 40000 steps: `train-v2a` (base), `train-v2b` (no velocity loss), `train-v2c` (bone length loss), `train-v2d` (only each 12th jump window). | to run |
+| 2026-12-16 | train-v2efgh | [sigk-p5-train-v2efgh](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v2efgh) | Tune subjects, 40000 steps: `train-v2e` (random body size, 10%), `train-v2f` (the network predicts the noise), `train-v2g` (small model), `train-v2h` (large model). | to run |
+
+## State and next steps (2026-12-16)
+
+State:
+
+- The data is ready: the output of the job `data-v1` (`motions.npz`, 117 MB, only on Kaggle). A job gets it with `kernel_sources`.
+- The code is complete for the first training: `data.py`, `model.py`, `metrics.py`, `training.py` and `visualization.py`.
+- The job `train-v1ab` runs on the account `nataliachoszczyk`. The training has a limit of 2.5 h.
+- All code is on the branch `pro5`. The last commit of the code is `9851ac1`.
+
+Next steps:
+
+1. Wait for the end of `train-v1ab`: `kaggle kernels status nataliachoszczyk/sigk-p5-train-v1ab`.
+2. Download only the small files: `history.csv`, `summary.csv`, `walk.gif` and `jump.gif` of `train-v1a` and `train-v1b`. Put them in `results/<codename>/`. Do not download `model.pt` and `encoder.pt`.
+3. Compare the two variants with the row `train` of `summary.csv`. Look at the GIF files. Check that the jumps have a flight phase (`has_motion` in `data.py`).
+4. Select the next experiments from the results. Ideas: guidance above 1, a different model size, more diffusion steps, a loss for the bone lengths.
+5. Use `encoder.pt` of `train-v1ab` in all next jobs (`kernel_sources`). Do not train it again, else the FMD values are not comparable.
+6. Make `experiments.ipynb` with the results and the animations.
+7. Write the report `SUMMARY.md` in Polish, with the table of the task (FMD, MPJPE and Var for walk and jump).
+8. At the end of the project, change the main README and merge `pro5` into `main`.
+
+Facts for the report:
+
+- The task does not define the features of FMD or the target of MPJPE. The log below gives our definitions.
+- The test set has only 91 jump windows of 5 persons. Thus FMD for jump is less exact than FMD for walk.
+- The frame rate of 141 and 143 is our conclusion from the fall acceleration and the step frequency. The CMU web page gives a different value.
+- The text input accepts a text that contains "walk" or "jump". The model uses a label, not a language model.
+
+Facts for the work:
+
+- The token of the second account (`nchoszczyk`, in `~/.kaggle/kaggle2.json`) failed in a test. Only `nataliachoszczyk` works on this machine.
+- `kaggle kernels files` shows wrong sizes.
 
 ## Log
 
@@ -44,3 +79,8 @@
   - The evaluations during the training compare with the train set. Only the final evaluation uses the test set.
 - Do a local CPU test with a small model, 1500 steps and 1048 train windows. All steps work. The bone lengths change by approximately 5 mm in time. The jumps are not good after this short training.
 - Add the job `train-v1ab`.
+- Add the tune subjects 16, 81, 85, 124 and 131 (63 jump and 238 walk windows). They are a part of the train set. They select the settings, so the test set has no effect on a decision. The final model uses all train subjects.
+- Add more jump windows for the training: one window for each second frame. The number of jump windows goes from 397 to approximately 2300.
+- Add options for the experiments: the loss of the bone lengths, the prediction of the noise, the random body size, and a list of guidance values.
+- Add mixed precision, because 5000 steps took approximately 15 minutes.
+- Add checks of the motions to `metrics.py`: the share with a real walk or jump, the change of the bone lengths, and the distance to the nearest train motion.

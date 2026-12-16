@@ -4,8 +4,8 @@ import torch
 from scipy.linalg import sqrtm
 from torch import nn
 
-from data import MOTIONS
-from model import FEATURES, to_features
+from data import MOTIONS, has_motion
+from model import FEATURES, bone_lengths, to_features
 
 LATENT = 32  # The test set has only 91 jumps, so the covariance of more features is not reliable.
 
@@ -93,3 +93,20 @@ def evaluate(generated, real, encoder):
     """Rows of the task table. The two arguments are lists with the motions of each label."""
     return [dict(motion=motion, FMD=fmd(a, b, encoder), MPJPE=mpjpe(a, b), Var=variance(a))
             for motion, a, b in zip(MOTIONS, generated, real)]
+
+
+@torch.no_grad()
+def quality(motions, train):
+    """Checks that the metrics of the task do not show, one row for each label. The arguments are as in evaluate.
+
+    - moves: the share of motions with a real walk or jump, with the rule that selects the windows of the data set.
+    - bone: the standard deviation of the bone lengths in time, in mm. A real skeleton has constant lengths.
+    - nearest: the mean joint error to the nearest train motion, in mm. A value near 0 is a copy of the train set.
+    """
+    rows = []
+    for motion, a, b in zip(MOTIONS, motions, train):
+        rows.append(dict(
+            moves=float(np.mean([has_motion(window, motion) for window in a.cpu().numpy()])),
+            bone=float(bone_lengths(a).std(dim=1).mean()) * 1000,
+            nearest=mpjpe(b, a)))
+    return rows

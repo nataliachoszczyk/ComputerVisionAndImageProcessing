@@ -16,6 +16,7 @@ MOTIONS = ["walk", "jump"]
 FPS = 24
 FRAMES = 48
 STRIDE = 12  # frames between the starts of two windows
+JUMP_STRIDE = 2  # for the jumps of the train set, because they are rare
 METERS = 0.0254 / 0.45  # length unit of the CMU skeletons
 
 # All BVH files give 120 fps, but these subjects have 60 fps. The CMU web page gives 60 fps for 74, 75 and 77.
@@ -25,6 +26,9 @@ SUBJECTS_60_FPS = {74, 75, 77, 141, 143}
 # The split is by subject, so that the windows of one person are not in the two parts.
 # The first 5 subjects have jump and walk recordings. The other subjects have only walk recordings.
 TEST_SUBJECTS = {13, 82, 83, 141, 142, 7, 35, 104, 139}
+
+# These subjects of the train set select the settings of the model. The final model also uses them for the training.
+TUNE_SUBJECTS = {16, 81, 85, 124, 131}
 
 # A recording with one of these words has a second action or is not a walk or a jump. Thus its label is not clear.
 MIXED = re.compile(
@@ -51,6 +55,24 @@ class Joint(IntEnum):
     LEFT_KNEE = 13
     LEFT_ANKLE = 14
 
+
+# The connections of the joints, from the code of the task.
+BONES = [
+    (Joint.PELVIS, Joint.NECK),
+    (Joint.NECK, Joint.HEAD),
+    (Joint.NECK, Joint.RIGHT_SHOULDER),
+    (Joint.RIGHT_SHOULDER, Joint.RIGHT_ELBOW),
+    (Joint.RIGHT_ELBOW, Joint.RIGHT_WRIST),
+    (Joint.NECK, Joint.LEFT_SHOULDER),
+    (Joint.LEFT_SHOULDER, Joint.LEFT_ELBOW),
+    (Joint.LEFT_ELBOW, Joint.LEFT_WRIST),
+    (Joint.PELVIS, Joint.RIGHT_HIP),
+    (Joint.RIGHT_HIP, Joint.RIGHT_KNEE),
+    (Joint.RIGHT_KNEE, Joint.RIGHT_ANKLE),
+    (Joint.PELVIS, Joint.LEFT_HIP),
+    (Joint.LEFT_HIP, Joint.LEFT_KNEE),
+    (Joint.LEFT_KNEE, Joint.LEFT_ANKLE),
+]
 
 # Neck1 is at the height of the shoulders. The joint Neck of the BVH files is lower, at the top of the spine.
 BVH_NAMES = ["Head", "Neck1", "Hips", "RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand",
@@ -143,17 +165,18 @@ def has_motion(window, motion):
     return smooth[5:-5].min() < -6  # the jump must not be at the window border
 
 
-def make_windows(joints, motion):
-    """All windows of one recording that show the motion, with shape [N, 48, 15, 3]."""
-    windows = [joints[i:i + FRAMES] for i in range(0, len(joints) - FRAMES + 1, STRIDE)]
-    windows = [normalize(window) for window in windows if has_motion(window, motion)]
-    return np.array(windows, dtype=np.float32).reshape(-1, FRAMES, len(Joint), 3)
+def make_windows(joints, motion, stride):
+    """All windows of one recording that show the motion, and their first frames."""
+    starts = [i for i in range(0, len(joints) - FRAMES + 1, stride) if has_motion(joints[i:i + FRAMES], motion)]
+    windows = [normalize(joints[i:i + FRAMES]) for i in starts]
+    return np.array(windows, dtype=np.float32).reshape(-1, FRAMES, len(Joint), 3), np.array(starts, dtype=int)
 
 
 def recording_windows(task):
     """The windows of one recording. One argument, because Pool.map gives only one."""
-    name, motion, root = task
-    return make_windows(read_joints(recording_path(name, root)), motion)
+    name, motion, split, root = task
+    stride = JUMP_STRIDE if (motion, split) == ("jump", "train") else STRIDE
+    return make_windows(read_joints(recording_path(name, root)), motion, stride)
 
 
 def prepare(root, output, limit=None):
@@ -167,13 +190,15 @@ def prepare(root, output, limit=None):
     table = drop_duplicates(table, root)
     table["split"] = np.where(table["subject"].isin(TEST_SUBJECTS), "test", "train")
     with Pool() as pool:
-        windows = pool.map(recording_windows, [(row.name, row.motion, root) for row in table.itertuples(index=False)], chunksize=1)
+        tasks = [(row.name, row.motion, row.split, root) for row in table.itertuples(index=False)]
+        windows, starts = zip(*pool.map(recording_windows, tasks, chunksize=1))
     table["windows"] = [len(w) for w in windows]
     Path(output).mkdir(parents=True, exist_ok=True)
     table.to_csv(Path(output) / "recordings.csv", index=False)
-    # One value for each window. `recording` is the row in recordings.csv.
+    # One value for each window. `recording` is the row in recordings.csv and `start` is the first frame.
     recording = np.repeat(np.arange(len(table)), table["windows"])
     np.savez(Path(output) / "motions.npz", motions=np.concatenate(windows), recording=recording,
+             start=np.concatenate(starts), subject=table["subject"].to_numpy()[recording],
              label=table["motion"].map(MOTIONS.index).to_numpy()[recording],
              test=(table["split"] == "test").to_numpy()[recording])
     return table
