@@ -4,7 +4,7 @@
 
 | Date | Job | Link | Comment | Status |
 |---|---|---|---|---|
-| 2026-12-16 | data-v1 | [sigk-p5-data-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v1) | Convert all recordings to windows of shape [48, 15, 3], CPU. Output: `motions.npz` and `recordings.csv`. | running |
+| 2026-12-16 | data-v1 | [sigk-p5-data-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v1) | Convert all recordings to windows of shape [48, 15, 3], CPU. Output: `motions.npz` and `recordings.csv`. Result: 12074 walk and 397 jump windows for training, 942 walk and 91 jump windows for the test. 15 min. | complete |
 
 ## Log
 
@@ -31,3 +31,4 @@
 - Add two GIF files of real motions in `results/data-check/`.
 - Add the split and `prepare` to `data.py`. The test subjects are 7, 13, 35, 82, 83, 104, 139, 141 and 142. No subject is in the two parts.
 - Add the job `data-v1`. A local test with 12 recordings of each motion passes.
+- Add the list of the recordings of `data-v1` in `results/data-v1/`. The file `motions.npz` stays on Kaggle.
