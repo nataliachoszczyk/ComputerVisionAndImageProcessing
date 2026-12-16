@@ -2,6 +2,7 @@
 import hashlib
 import re
 from enum import IntEnum
+from multiprocessing import Pool
 from pathlib import Path
 
 import bvhio
@@ -20,6 +21,10 @@ METERS = 0.0254 / 0.45  # length unit of the CMU skeletons
 # All BVH files give 120 fps, but these subjects have 60 fps. The CMU web page gives 60 fps for 74, 75 and 77.
 # It gives 120 fps for 141 and 143, but then the jumps of these subjects fall with 4 times the gravity.
 SUBJECTS_60_FPS = {74, 75, 77, 141, 143}
+
+# The split is by subject, so that the windows of one person are not in the two parts.
+# The first 5 subjects have jump and walk recordings. The other subjects have only walk recordings.
+TEST_SUBJECTS = {13, 82, 83, 141, 142, 7, 35, 104, 139}
 
 # A recording with one of these words has a second action or is not a walk or a jump. Thus its label is not clear.
 MIXED = re.compile(
@@ -143,3 +148,32 @@ def make_windows(joints, motion):
     windows = [joints[i:i + FRAMES] for i in range(0, len(joints) - FRAMES + 1, STRIDE)]
     windows = [normalize(window) for window in windows if has_motion(window, motion)]
     return np.array(windows, dtype=np.float32).reshape(-1, FRAMES, len(Joint), 3)
+
+
+def recording_windows(task):
+    """The windows of one recording. One argument, because Pool.map gives only one."""
+    name, motion, root = task
+    return make_windows(read_joints(recording_path(name, root)), motion)
+
+
+def prepare(root, output, limit=None):
+    """Convert all recordings. Write output/motions.npz and output/recordings.csv (one row for each recording).
+
+    `limit` is the number of recordings of each motion, for a short test.
+    """
+    table = select_recordings(root)
+    if limit:
+        table = table.groupby("motion").head(limit)
+    table = drop_duplicates(table, root)
+    table["split"] = np.where(table["subject"].isin(TEST_SUBJECTS), "test", "train")
+    with Pool() as pool:
+        windows = pool.map(recording_windows, [(row.name, row.motion, root) for row in table.itertuples(index=False)], chunksize=1)
+    table["windows"] = [len(w) for w in windows]
+    Path(output).mkdir(parents=True, exist_ok=True)
+    table.to_csv(Path(output) / "recordings.csv", index=False)
+    # One value for each window. `recording` is the row in recordings.csv.
+    recording = np.repeat(np.arange(len(table)), table["windows"])
+    np.savez(Path(output) / "motions.npz", motions=np.concatenate(windows), recording=recording,
+             label=table["motion"].map(MOTIONS.index).to_numpy()[recording],
+             test=(table["split"] == "test").to_numpy()[recording])
+    return table

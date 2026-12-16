@@ -4,6 +4,7 @@
 
 | Date | Job | Link | Comment | Status |
 |---|---|---|---|---|
+| 2026-12-16 | data-v1 | [sigk-p5-data-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v1) | Convert all recordings to windows of shape [48, 15, 3], CPU. Output: `motions.npz` and `recordings.csv`. | running |
 
 ## Log
 
@@ -28,3 +29,5 @@
   - The result is 488 jump windows and 2883 walk windows.
   - 10% of the jump windows and 1% of the walk windows go out of the axis limits of the task code (1.5).
 - Add two GIF files of real motions in `results/data-check/`.
+- Add the split and `prepare` to `data.py`. The test subjects are 7, 13, 35, 82, 83, 104, 139, 141 and 142. No subject is in the two parts.
+- Add the job `data-v1`. A local test with 12 recordings of each motion passes.
