@@ -450,3 +450,4 @@ Rules to keep (the same as for the current method):
 
 - On the train meshes, the network is better than MeshLab (geometric mean of the vertex Chamfer ratio 0.96 for `sel-v1a`, 0.89 for `sel-v1b`). On the test meshes, it is worse (1.57 and 1.65). The network does not generalize from 30 meshes.
 - Conclusion: the network without QEM is not useful. The final solution stays MeshLab + network. Add one paragraph with these numbers to `SUMMARY.md`, below "Dlaczego sieć nie upraszcza siatki sama".
+- Move the description of the network without QEM from the paragraph below "Dlaczego sieć nie upraszcza siatki sama" to a new section "5. Próba bez QEM" in `SUMMARY.md`. The section has the method, a table with means and medians on the test meshes and the conclusion. "Wnioski" is now section 6.
