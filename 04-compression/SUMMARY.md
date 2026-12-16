@@ -84,18 +84,17 @@ MeshLab przelicza wartości na wagi liniowo od ich minimum do maksimum. Dlatego 
 
 ### 4.2 Eksperymenty
 
-Wynik tune to iloraz metryk przybliżonych do MeshLab bez wag (mniej niż 1 = lepiej). Pozostałe kolumny to średnie metryk z polecenia na 10 siatkach tune, ze strażnikiem.
+Średnie metryk z polecenia na 10 siatkach tune, ze strażnikiem.
 
-| Model | Zmiana | Wynik tune | Chamfer (wierzchołki) | Chamfer (powierzchnia) | Kątowe RMSE |
-|---|---|---:|---:|---:|---:|
-| MeshLab bez sieci | – | 1.000 | 20.34 | 384.8 | 55.6° |
-| **`orig-v1a`** | baza | 0.878 | **14.55** | **132.2** | **44.9°** |
-| `orig-v1b` | cechy niezależne od obrotu | 0.906 | – | – | – |
-| `orig-v2a` | 30 siatek na generację | 0.877 | 14.78 | 141.7 | 46.7° |
-| `orig-v2b` | `orig-v2a` + Chamfer z wierzchołków w funkcji celu | 0.837 | 16.76 | 141.7 | 46.7° |
+| Model | Zmiana | Chamfer (wierzchołki) | Chamfer (powierzchnia) | Kątowe RMSE |
+|---|---|---:|---:|---:|
+| MeshLab bez sieci | – | 20.34 | 384.8 | 55.6° |
+| **`orig-v1a`** | baza | **14.55** | **132.2** | **44.9°** |
+| `orig-v2a` | 30 siatek na generację | 14.78 | 141.7 | 46.7° |
+| `orig-v2b` | `orig-v2a` + Chamfer z wierzchołków w funkcji celu | 16.76 | 141.7 | 46.7° |
 
-- Trening ES jest niestabilny: w `orig-v1a` wynik tune waha się między 0.88 a 1.35. Przy 30 siatkach na generację wynik na treningu spada równomiernie, ale wynik tune nadal się waha.
-- `orig-v2b` ma wynik tune w innej skali (trzy ilorazy), więc warianty porównujemy metrykami z polecenia. `orig-v1a` jest najlepszy we wszystkich trzech, dlatego jest modelem końcowym.
+- Trening ES jest niestabilny: funkcja celu na siatkach tune mocno się waha między generacjami. Dlatego zapisujemy model z najlepszej generacji, a nie z ostatniej. Przy 30 siatkach na generację wynik na treningu spada równomiernie, ale na tune nadal się waha.
+- `orig-v1a` jest najlepszy we wszystkich trzech metrykach, dlatego jest modelem końcowym.
 
 ### 4.3 Wyniki na zbiorze testowym
 
