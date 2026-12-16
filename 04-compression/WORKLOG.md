@@ -434,3 +434,19 @@ Rules to keep (the same as for the current method):
 - Local test of simple rules on the tune meshes (geometric mean of the ratio to MeshLab without weights): random network 1 to 157 for each mesh, spread of the face normals 4.12, vector to the neighbours 1.07, `lap-area` 1.03.
 - Local smoke test of both variants (3 generations, population 8): all steps work, also the final evaluation. One generation with the population 32 takes approximately 25 s.
 - Add the job `sel-v1ab` (CPU, account `mikoajrowicki`).
+
+### 2026-12-16 (results of `sel-v1ab`)
+
+- The job `sel-v1ab` is complete. The outputs are in `results/sel-v1ab/`.
+- The best tune score selects the variant: `sel-v1a` -0.115 (generation 140), `sel-v1b` -0.035 (generation 600). Thus `sel-v1a` is the result.
+- Test meshes, means, `sel-v1a` against MeshLab without weights and `decimate_mesh`:
+
+  | | Chamfer (vertices) | Chamfer (surface) | Angle RMSE | Ratio (stored file) |
+  |---|---:|---:|---:|---:|
+  | `decimate_mesh` (QEM 10%) | 27.85 | 292.6 | 57.2° | 5.48 |
+  | MeshLab QEM 10% | 11.87 | 55.9 | 53.1° | 9.22 |
+  | `sel-v1a` net | 19.36 | 126.9 | 63.2° | 9.02 |
+  | `sel-v1a` rule only | 58.63 | 109.2 | 70.7° | 9.10 |
+
+- On the train meshes, the network is better than MeshLab (geometric mean of the vertex Chamfer ratio 0.96 for `sel-v1a`, 0.89 for `sel-v1b`). On the test meshes, it is worse (1.57 and 1.65). The network does not generalize from 30 meshes.
+- Conclusion: the network without QEM is not useful. The final solution stays MeshLab + network. Add one paragraph with these numbers to `SUMMARY.md`, below "Dlaczego sieć nie upraszcza siatki sama".

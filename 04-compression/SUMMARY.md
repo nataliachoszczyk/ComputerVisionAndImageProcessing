@@ -7,6 +7,8 @@ Celem jest zmniejszenie siatek 3D z ModelNet10_small do ok. 10% ścian przy jak 
 
 **Dlaczego sieć nie upraszcza siatki sama.** Metody, w których sieć sama wybiera wierzchołki i buduje trójkąty, uczą się na tysiącach siatek, a my mamy 30 siatek treningowych. ModelNet to głównie siatki CAD z ostrymi krawędziami i cienkimi elementami, które klasyczny QEM dobrze zachowuje. Dlatego w obu rozwiązaniach sieć współpracuje z QEM: poprawia jego wynik (rozwiązanie 1) albo steruje kolejnością upraszczania (rozwiązanie 2).
 
+Sprawdziliśmy też wariant bez QEM. Ta sama sieć wybiera wierzchołki, które zostają, a każdy pozostały wierzchołek przechodzi do najbliższego wybranego wzdłuż krawędzi (grupowanie wierzchołków). Na 10 siatkach testowych przy stopniu kompresji 9.0 dała Chamfer z wierzchołków 19.4, z powierzchni 126.9 i kątowe RMSE 63.2° (średnie). MeshLab bez sieci daje 11.9, 55.9 i 53.1°. Od `decimate_mesh` wariant ma lepszy Chamfer, ale gorszy kąt. Na siatkach treningowych był lepszy od MeshLaba, a na testowych nie, więc go odrzuciliśmy.
+
 ## Wynik
 
 10 siatek testowych, średnia / mediana. Chamfer z wierzchołków używa wszystkich wierzchołków obu siatek, a Chamfer z powierzchni 10 000 losowych punktów z każdej siatki (sekcja 2).
