@@ -33,7 +33,7 @@ Każdą siatkę, także oryginał, czyści i normalizuje do [−1, 1]³ ten sam 
 2. Orientacja każdej ściany według najbliższych ścian oryginału (0 dodatkowych bajtów).
 3. Podział każdego trójkąta na 4 (nowe wierzchołki w środkach krawędzi).
 4. **Koder** dla każdego wierzchołka czyta 16 najbliższych punktów oryginału przez MLP z max-poolingiem i 2 warstwy przekazywania wiadomości. Wynik to 8 liczb na wierzchołek siatki bazowej, kwantyzowanych do 8 bitów.
-5. **Strażnik:** jeśli wynik sieci ma gorszy Chamfer z powierzchni albo kątowe RMSE niż siatka z kroku 2, zapisujemy tę siatkę bez kodów.
+5. **Strażnik:** koder uruchamia dekoder na próbę i dostaje siatkę, jaką zobaczy odbiorca. Jeśli ma ona gorszy Chamfer z powierzchni albo kątowe RMSE niż siatka z kroku 2, zapisujemy siatkę z kroku 2 bez kodów.
 6. Zapis: binarny PLY siatki bazowej z kodami jako polami wierzchołków i 1 bajt decyzji strażnika.
 
 **Dekompresja (bez oryginału):** dekoder dzieli trójkąty jak w kroku 3 i liczy cechy wierzchołków z samej siatki. Dokleja do nich kody i przez 3 warstwy przekazywania wiadomości daje przesunięcie każdego wierzchołka (najwyżej 0.1).
@@ -80,11 +80,11 @@ Rozwiązanie 1 ma dwa ograniczenia, które wynikają z `decimate_mesh`: QEM z tr
 
 MeshLab przelicza wartości na wagi liniowo od ich minimum do maksimum. Dlatego dodajemy dwa nieużywane wierzchołki z wartościami −log 100 i log 100. Sieć na starcie daje 0, czyli dokładnie wynik bez wag.
 
-**Trening:** kolejność zapadania krawędzi nie jest różniczkowalna, więc sieć uczy się strategią ewolucyjną (OpenAI-ES: pary symetrycznych zaburzeń, ranking wyników, Adam). Populacja 32, σ = 0.05, lr 0.02, 8 losowych siatek treningowych na generację, 500 generacji. Funkcja celu to szybka postać Chamfera i kąta jako iloraz do MeshLab bez wag. CPU Kaggle, 4 rdzenie.
+**Trening:** kolejność zapadania krawędzi nie jest różniczkowalna, więc sieć uczy się strategią ewolucyjną (OpenAI-ES). Populacja 32, σ = 0.05, lr 0.02, 8 losowych siatek treningowych na generację, 500 generacji. Funkcja celu to średnia z dwóch ilorazów do MeshLab bez wag: przybliżonego Chamfera i przybliżonego kąta (mniej punktów, najbliższy punkt zamiast najbliższej ściany).
 
 ### 4.2 Eksperymenty
 
-Wynik tune to iloraz szybkich metryk do MeshLab bez wag (mniej niż 1 = lepiej). Pozostałe kolumny to średnie metryk z polecenia na 10 siatkach tune, ze strażnikiem.
+Wynik tune to iloraz metryk przybliżonych do MeshLab bez wag (mniej niż 1 = lepiej). Pozostałe kolumny to średnie metryk z polecenia na 10 siatkach tune, ze strażnikiem.
 
 | Model | Zmiana | Wynik tune | Chamfer (wierzchołki) | Chamfer (powierzchnia) | Kątowe RMSE |
 |---|---|---:|---:|---:|---:|
