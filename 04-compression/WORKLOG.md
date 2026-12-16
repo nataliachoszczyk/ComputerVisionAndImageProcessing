@@ -397,3 +397,27 @@ Rules to keep (the same as for the current method):
 - Change `rate_distortion` in `figures.py`: three panels (Chamfer on vertices, Chamfer on the surface, RMSE angle) and the points of the two solutions. The new function `report_plot` makes this plot. `make_report` does not make the plot now.
 - Compute `results/qem-curve/qem-curve.csv` again, because the old file did not have the Chamfer distance on vertices. The old columns do not change.
 - Write `SUMMARY.md` as a report for the lecturer: remove the author line, the notes about the e-mails and the history of the work. Define the modes A, A+ and B. Use Polish headers in the task tables. Add the first half of the mode B renders.
+
+### 2026-12-16
+
+- Make `SUMMARY.md` shorter (4593 words become approximately 3100 words):
+  - Remove the references to the lecture slides.
+  - Remove the table of the mode and guard selection. One sentence gives the tune result of the final model.
+  - Make the description of the metrics, the methods and the experiment rounds shorter.
+  - Remove the renders of mode B. A short paragraph gives its result.
+  - Remove the column "Po QEM 2.5%" from the data table.
+- Correct the statement about the guard of solution 2. The guard compares the network output with the base mesh with the corrected face orientation, not with `decimate_mesh`. Thus 3 test meshes are a little worse than `decimate_mesh`.
+- Use one test table in `SUMMARY.md`, in the form of page 3 of the task: columns mesh, compression ratio, Chamfer, RMSE angle. It has two rows for each test mesh (`decimate_mesh` and `orig-v1a`). The Chamfer column uses the vertex form.
+- Remove the test table of mode A+ (`enc-v4b`) and the data table with the face counts. The text gives the important values. The full A+ table stays in `results/summary/table-final-aplus.md`.
+- Change the order of the solutions in `SUMMARY.md`. The A+ mode (`enc-v4b`) is now solution 1, and the MeshLab variant (`orig-v1a`) is now solution 2. The limits of solution 1 give the reason for solution 2. The report ends with the best result.
+- Move the legend of `rate-distortion.png` below the three panels, because it covered the QEM curve. Change the labels to the new order of the solutions and make the plot again.
+- Remove the model names (`enc-v4b`, `orig-v1a`) and the mode names (A, A+, B) from the text of `SUMMARY.md` and from the legend of `rate-distortion.png`. The model names stay only in the experiment table of solution 2 and in its notes.
+- Add the paragraph "Dlaczego sieć nie upraszcza siatki sama" to the introduction of `SUMMARY.md`. It gives the reasons for the selected approach: 30 train meshes, the memorization in rounds 1 and 2 of solution 1, and the CAD meshes with sharp edges.
+- Correct the caption of `rate-distortion.png` in `SUMMARY.md`. The QEM curve shows 5 points, not 6: the targets 5% and 2.5% give the same meshes on all 10 test meshes. On `bathtub_0154`, `chair_0984`, `desk_0255` and `table_0490`, QEM gives the same face count for all targets from 50% to 2.5%.
+- Remove the column "stored base" from the renders of solution 1 (`test-meshes-final-aplus-1.png`, `-2.png`). With the 10% base, the stored mesh has the geometry of `decimate_mesh`, so the column showed the same mesh two times. `make_report` in `figures.py` keeps the column only for the 2.5% base. Make the renders again and change the caption in `SUMMARY.md`.
+- Add five notes to `SUMMARY.md`:
+  - The cause of the early stop of the QEM of trimesh: it rejects collapses that flip or degenerate a triangle. Thin boxes with 12 triangles stay (`chair_0984` has 12 of them, 144 faces for a target of 48).
+  - The number of points of the two Chamfer forms, below the table "Wynik".
+  - The size of the stored file does not include the weights of the decoder.
+  - The output of solution 1 after the decompression has 4 times more faces than the base mesh (`desk_0255`: 656 faces, the original has 267).
+  - The reasons for the worse Chamfer distance of solution 2 on 4 test meshes, below the task table.

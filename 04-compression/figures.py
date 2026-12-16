@@ -63,8 +63,10 @@ def rate_distortion(curve, points, out):
         ax.set_xlabel("compression ratio")
         ax.set_ylabel(label)
         ax.grid(alpha=0.3)
-    axes[0].legend(fontsize=7)
-    fig.tight_layout()
+    # Below the panels: in a panel, the legend covers the QEM curve.
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=3, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.14, 1, 1))
     fig.savefig(out, dpi=150)
     plt.close(fig)
 
@@ -111,12 +113,13 @@ def make_report(run, root, out, baselines_csv, modes=(("a+", "A+"), ("b", "B")))
                    out / f"table-{tag}.md")
         final = pd.read_csv(final_csv).set_index("name")
         names = sorted(final[final.split == "test"].index)
-        stored = "qem025.ply" if variant == "b" else "qem10.ply"
-        columns = ["original", "QEM 10% (task)", f"stored base ({'QEM 2.5%' if variant == 'b' else 'QEM 10%'})",
-                   f"network output ({label})"]
+        # With the 10% base, the stored mesh has the geometry of QEM 10%, so only the 2.5% base gets its own column.
+        base = variant == "b"
+        columns = ["original", "QEM 10% (task)", *(["stored base (QEM 2.5%)"] if base else []), "network output"]
         output = lambda n: run / tag / (f"{n}.ply" if final.used_network[n] else f"plain/{n}.ply")
         for k, part in enumerate([names[:5], names[5:]]):
-            mesh_grid([(n, [meshes / n / "original.ply", meshes / n / "qem10.ply", meshes / n / stored, output(n)])
+            mesh_grid([(n, [meshes / n / "original.ply", meshes / n / "qem10.ply",
+                            *([meshes / n / "qem025.ply"] if base else []), output(n)])
                        for n in part], columns, out / f"test-meshes-{tag}-{k + 1}.png")
 
 
@@ -126,10 +129,10 @@ def report_plot(results, out):
     results = Path(results)
     meshlab = results / "orig-v1ab" / "orig-v1a" / "final-local.csv"
     aplus = results / "enc-v4ab" / "enc-v4b"
-    points = {"solution 1: MeshLab + network (orig-v1a)": (test_rows(meshlab, "net10-guard"), "ratio"),
+    points = {"solution 1: network on decimate_mesh": (test_rows(aplus / "final-aplus.csv"), "ratio_stored"),
+              "solution 1, base mesh with 2.5% of the faces": (test_rows(aplus / "final-b.csv"), "ratio_stored"),
               "MeshLab QEM without a network": (test_rows(meshlab, "meshlab10"), "ratio"),
-              "solution 2: network, mode A+ (enc-v4b)": (test_rows(aplus / "final-aplus.csv"), "ratio_stored"),
-              "network, mode B (enc-v4b)": (test_rows(aplus / "final-b.csv"), "ratio_stored")}
+              "solution 2: MeshLab + network": (test_rows(meshlab, "net10-guard"), "ratio")}
     rate_distortion(results / "qem-curve" / "qem-curve.csv", points, Path(out) / "rate-distortion.png")
 
 
