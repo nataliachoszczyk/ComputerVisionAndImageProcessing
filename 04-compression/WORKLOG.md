@@ -478,3 +478,8 @@ Rules to keep (the same as for the current method):
 - Make the branch `pro4-results-order` from `main`.
 - Move the section "Wynik" of `SUMMARY.md` from the top to the end, before "Wnioski". It is now section 6, and "Wnioski" is section 7. Change the references to the table in sections 4.3 and 5.
 - Update the public explainer page of the project: the new order of the solutions, a section about the network without QEM, 5 methods in the bar charts, and a new render of `desk_0255` without the column of the stored base mesh.
+
+### 2026-12-16 (corrections of the report)
+
+- Make the branch `pro4-report-fixes` from `main`.
+- Step 5 of solution 1 in `SUMMARY.md` now tells that the encoder runs the decoder as a test. The guard compares this output with the mesh of step 2.

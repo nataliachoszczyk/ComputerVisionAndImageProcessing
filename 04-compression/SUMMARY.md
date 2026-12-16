@@ -33,7 +33,7 @@ Każdą siatkę, także oryginał, czyści i normalizuje do [−1, 1]³ ten sam 
 2. Orientacja każdej ściany według najbliższych ścian oryginału (0 dodatkowych bajtów).
 3. Podział każdego trójkąta na 4 (nowe wierzchołki w środkach krawędzi).
 4. **Koder** dla każdego wierzchołka czyta 16 najbliższych punktów oryginału przez MLP z max-poolingiem i 2 warstwy przekazywania wiadomości. Wynik to 8 liczb na wierzchołek siatki bazowej, kwantyzowanych do 8 bitów.
-5. **Strażnik:** jeśli wynik sieci ma gorszy Chamfer z powierzchni albo kątowe RMSE niż siatka z kroku 2, zapisujemy tę siatkę bez kodów.
+5. **Strażnik:** koder uruchamia dekoder na próbę i dostaje siatkę, jaką zobaczy odbiorca. Jeśli ma ona gorszy Chamfer z powierzchni albo kątowe RMSE niż siatka z kroku 2, zapisujemy siatkę z kroku 2 bez kodów.
 6. Zapis: binarny PLY siatki bazowej z kodami jako polami wierzchołków i 1 bajt decyzji strażnika.
 
 **Dekompresja (bez oryginału):** dekoder dzieli trójkąty jak w kroku 3 i liczy cechy wierzchołków z samej siatki. Dokleja do nich kody i przez 3 warstwy przekazywania wiadomości daje przesunięcie każdego wierzchołka (najwyżej 0.1).
