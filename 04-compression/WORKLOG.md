@@ -471,3 +471,4 @@ Rules to keep (the same as for the current method):
   - Add the short section "3. Sieć bez QEM" before the two solutions: the method and the result in two paragraphs. The table "Wynik" has the numbers.
   - The paragraph at the top of the report is now one sentence with a link to section 3.
   - Solution 1 is section 4, solution 2 is section 5, "Wnioski" is section 6.
+- Move the section "Sieć bez QEM" after solution 2, because it uses the network of solution 2. The sections are now: 3. Rozwiązanie 1, 4. Rozwiązanie 2, 5. Sieć bez QEM, 6. Wnioski.
