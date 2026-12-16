@@ -451,3 +451,16 @@ Rules to keep (the same as for the current method):
 - On the train meshes, the network is better than MeshLab (geometric mean of the vertex Chamfer ratio 0.96 for `sel-v1a`, 0.89 for `sel-v1b`). On the test meshes, it is worse (1.57 and 1.65). The network does not generalize from 30 meshes.
 - Conclusion: the network without QEM is not useful. The final solution stays MeshLab + network. Add one paragraph with these numbers to `SUMMARY.md`, below "Dlaczego sieć nie upraszcza siatki sama".
 - Move the description of the network without QEM from the paragraph below "Dlaczego sieć nie upraszcza siatki sama" to a new section "5. Próba bez QEM" in `SUMMARY.md`. The section has the method, a table with means and medians on the test meshes and the conclusion. "Wnioski" is now section 6.
+
+### 2026-12-16 (shorter report)
+
+- Make the branch `pro4-report` from `main`.
+- `SUMMARY.md`:
+  - Replace the paragraph "Dlaczego sieć nie upraszcza siatki sama" with a short paragraph "Sieć bez QEM" at the top of the report.
+  - Add the row "Sieć bez QEM" to the table "Wynik" and one bullet below the table.
+  - Remove the section "5. Próba bez QEM". "Wnioski" is section 5 again.
+  - Make the description of solution 1 shorter: the training, the experiments (one paragraph, no table) and the test results. Remove the paragraph about the 2.5% base mesh.
+- `figures.py`:
+  - `report_plot` shows the network without QEM in place of solution 1 with the 2.5% base mesh.
+  - `make_report` has the argument `only`. It renders only these test meshes in one figure.
+- Solution 1 has one render, `test-meshes-final-aplus.png`, with the 2 test meshes that the guard lets through (`desk_0255`, `toilet_0393`). Remove `test-meshes-final-aplus-1.png` and `-2.png`.
