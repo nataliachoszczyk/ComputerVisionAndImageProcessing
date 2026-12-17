@@ -22,11 +22,11 @@ Punkt odniesienia: te same miary dla 500 prawdziwych ruchów ze zbioru treningow
 
 Model jest na poziomie prawdziwych ruchów innych osób. Dla skoku FMD i MPJPE są nawet niższe niż dla prawdziwych ruchów. Przy 91 skokach testowych miary nie odróżniają więc modelu od danych (sekcja 5).
 
-![Wygenerowany skok](results/test-v1/figures/generated-jump.png)
+![Wygenerowane skoki](results/test-v1/figures/generated-jump.gif)
 
-![Wygenerowany chód](results/test-v1/figures/generated-walk.png)
+![Wygenerowane chody](results/test-v1/figures/generated-walk.gif)
 
-*Klatki 0–47 jednej wygenerowanej animacji. Animacje GIF (po 3 ruchy) są w `results/test-v1/figures/`.*
+*Po 3 wygenerowane skoki i chody modelu końcowego. Pojedyncze klatki są w plikach PNG w `results/test-v1/figures/`.*
 
 ## 1. Dane
 
@@ -62,7 +62,9 @@ Skoków jest mało, dlatego okna skoku w treningu zaczynają się co 2 klatki (j
 
 **Zbiór *tune*:** osoby 16, 81, 85, 124 i 131 (63 skoki i 238 chodów) są częścią treningu. Na nich wybieramy ustawienia, więc zbiór testowy nie wpływa na żadną decyzję. Model końcowy trenuje na wszystkich osobach treningowych.
 
-![Prawdziwy skok testowy](results/test-v1/figures/real-jump.png)
+![Prawdziwe skoki testowe](results/test-v1/figures/real-jump.gif)
+
+*Prawdziwe skoki ze zbioru testowego, do porównania z animacjami modelu.*
 
 ## 2. Model
 
