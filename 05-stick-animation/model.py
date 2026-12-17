@@ -65,15 +65,15 @@ class Denoiser(nn.Module):
 class MotionDiffusion(nn.Module):
     """DDPM with a cosine noise schedule. The network predicts the clean motion, or the noise for a comparison."""
 
-    def __init__(self, width=256, layers=6, heads=4, dropout=0.1, steps=100, drop_label=0.1, w_velocity=1.0,
+    def __init__(self, width=256, layers=6, heads=4, dropout=0.1, diffusion_steps=100, drop_label=0.1, w_velocity=1.0,
                  w_bone=0.0, predict_noise=False):
         super().__init__()
-        self.steps, self.drop_label, self.w_velocity = steps, drop_label, w_velocity
+        self.steps, self.drop_label, self.w_velocity = diffusion_steps, drop_label, w_velocity
         self.w_bone, self.predict_noise = w_bone, predict_noise
         self.denoiser = Denoiser(width, layers, heads, dropout)
         self.register_buffer("mean", torch.zeros(FEATURES))
         self.register_buffer("std", torch.ones(FEATURES))
-        curve = torch.cos((torch.arange(steps + 1) / steps + 0.008) / 1.008 * math.pi / 2) ** 2
+        curve = torch.cos((torch.arange(self.steps + 1) / self.steps + 0.008) / 1.008 * math.pi / 2) ** 2
         beta = (1 - curve[1:] / curve[:-1]).clamp(max=0.999)
         self.register_buffer("beta", beta)
         self.register_buffer("alpha_bar", torch.cumprod(1 - beta, dim=0))

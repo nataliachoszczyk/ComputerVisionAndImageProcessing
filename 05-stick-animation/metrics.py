@@ -4,7 +4,7 @@ import torch
 from scipy.linalg import sqrtm
 from torch import nn
 
-from data import MOTIONS, has_motion
+from data import FPS, MOTIONS, has_motion, mirror
 from model import FEATURES, bone_lengths, to_features
 
 LATENT = 32  # The test set has only 91 jumps, so the covariance of more features is not reliable.
@@ -101,12 +101,14 @@ def quality(motions, train):
 
     - moves: the share of motions with a real walk or jump, with the rule that selects the windows of the data set.
     - bone: the standard deviation of the bone lengths in time, in mm. A real skeleton has constant lengths.
-    - nearest: the mean joint error to the nearest train motion, in mm. A value near 0 is a copy of the train set.
+    - acceleration: the mean acceleration of the joints, in m/s^2. A motion with jitter has a larger value.
+    - nearest: the mean joint error to the nearest train motion or its mirror, in mm. A value near 0 is a copy.
     """
     rows = []
     for motion, a, b in zip(MOTIONS, motions, train):
         rows.append(dict(
             moves=float(np.mean([has_motion(window, motion) for window in a.cpu().numpy()])),
             bone=float(bone_lengths(a).std(dim=1).mean()) * 1000,
-            nearest=mpjpe(b, a)))
+            acceleration=float(a.diff(n=2, dim=1).norm(dim=-1).mean()) * FPS ** 2,
+            nearest=mpjpe(torch.cat([b, mirror(b)]), a)))
     return rows

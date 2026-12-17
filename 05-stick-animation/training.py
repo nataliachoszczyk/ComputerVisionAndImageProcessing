@@ -8,14 +8,12 @@ import numpy as np
 import pandas as pd
 import torch
 
-from data import MOTIONS, STRIDE, TUNE_SUBJECTS, Joint
+from data import MOTIONS, STRIDE, TUNE_SUBJECTS, mirror
 from metrics import evaluate, load_encoder, quality
 from model import MotionDiffusion, text_to_label
 from visualization import animate_skeletons
 
 SAMPLES = 500  # generated motions of each type in the evaluation
-# The joint order after a left-right mirror.
-MIRROR = [Joint[j.name.replace("LEFT", "X").replace("RIGHT", "LEFT").replace("X", "RIGHT")] for j in Joint]
 
 
 class Sampler:
@@ -44,9 +42,7 @@ class Sampler:
     def batch(self, size):
         count = size // len(MOTIONS)
         motions = torch.cat([part[torch.randint(len(part), (count,), device=self.device)] for part in self.train])
-        # The mirror gives more variety. The person looks to +X, so the mirror changes the sign of Y.
-        mirrored = motions[:, :, MIRROR] * torch.tensor([1.0, -1.0, 1.0], device=self.device)
-        motions = torch.where(torch.rand(len(motions), 1, 1, 1, device=self.device) < 0.5, mirrored, motions)
+        motions = torch.where(torch.rand(len(motions), 1, 1, 1, device=self.device) < 0.5, mirror(motions), motions)
         motions = motions * (1 + self.scale * (2 * torch.rand(len(motions), 1, 1, 1, device=self.device) - 1))
         return motions, torch.arange(len(MOTIONS), device=self.device).repeat_interleave(count)
 
@@ -115,11 +111,11 @@ def run_experiment(codename, data, encoder_path, output, device, steps=50000, ba
     for guidance in guidances:
         generated = generate(average, samples, guidance, seed=1)
         table += [dict(source=codename, guidance=guidance, **row, **checks) for row, checks in
-                  zip(evaluate(generated, real, encoder), quality(generated, sampler.reference))]
+                  zip(evaluate(generated, real, encoder), quality(generated, sampler.train))]
     # The row "train" shows the values of real motions of other persons. It is the reference for a good model.
     # The row "real" shows the checks of the motions of the tune or test subjects.
     table += [dict(source="train", **row) for row in evaluate(reference, real, encoder)]
-    table += [dict(source="real", motion=motion, **checks) for motion, checks in zip(MOTIONS, quality(real, sampler.reference))]
+    table += [dict(source="real", motion=motion, **checks) for motion, checks in zip(MOTIONS, quality(real, sampler.train))]
     table = pd.DataFrame(table)
     table.to_csv(folder / "summary.csv", index=False)
     print(table.to_string(), flush=True)

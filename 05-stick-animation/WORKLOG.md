@@ -5,10 +5,12 @@
 | Date | Job | Link | Comment | Status |
 |---|---|---|---|---|
 | 2026-12-16 | data-v1 | [sigk-p5-data-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v1) | Convert all recordings to windows of shape [48, 15, 3], CPU. Output: `motions.npz` and `recordings.csv`. Result: 12074 walk and 397 jump windows for training, 942 walk and 91 jump windows for the test. 15 min. | complete |
-| 2026-12-16 | train-v1ab | [sigk-p5-train-v1ab](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v1ab) | 50000 steps: `train-v1a` (base), `train-v1b` (no velocity loss). It also trains `encoder.pt` for FMD. | running |
-| 2026-12-16 | data-v2 | [sigk-p5-data-v2](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v2) | As `data-v1`, but the jump windows of the train set start at each second frame (and not at each 12th). The test windows do not change. CPU. | running |
-| 2026-12-16 | train-v2abcd | [sigk-p5-train-v2abcd](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v2abcd) | Tune subjects, 40000 steps: `train-v2a` (base), `train-v2b` (no velocity loss), `train-v2c` (bone length loss), `train-v2d` (only each 12th jump window). | to run |
-| 2026-12-16 | train-v2efgh | [sigk-p5-train-v2efgh](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v2efgh) | Tune subjects, 40000 steps: `train-v2e` (random body size, 10%), `train-v2f` (the network predicts the noise), `train-v2g` (small model), `train-v2h` (large model). | to run |
+| 2026-12-16 | train-v1ab | [sigk-p5-train-v1ab](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v1ab) | 50000 steps: `train-v1a` (base), `train-v1b` (no velocity loss). It also trains `encoder.pt` for FMD. Result: the two variants are near the row `train` on the test set. The time limit stopped them after approximately 48600 steps. 2.5 h. | complete |
+| 2026-12-16 | data-v2 | [sigk-p5-data-v2](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-data-v2) | As `data-v1`, but the jump windows of the train set start at each second frame (and not at each 12th). The test windows do not change. Result: 2323 jump windows for training. CPU, 11 min. | complete |
+| 2026-12-16 | train-v2abcd | [sigk-p5-train-v2abcd](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v2abcd) | Tune subjects, 40000 steps: `train-v2a` (base), `train-v2b` (no velocity loss), `train-v2c` (bone length loss), `train-v2d` (only each 12th jump window). Result: on the tune subjects all four are near the row `train`. The bone loss decreases the change of the bone lengths, but FMD is a little worse. 1.8 h. | complete |
+| 2026-12-16 | train-v2efgh | [sigk-p5-train-v2efgh](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v2efgh) | Tune subjects, 40000 steps: `train-v2e` (random body size, 10%), `train-v2f` (the network predicts the noise), `train-v2g` (small model), `train-v2h` (large model). Result: `train-v2e` has the best FMD for jump. The prediction of the noise is clearly worse, and the small model is a little worse. `train-v2h` stopped after 33148 steps. 1.8 h. | complete |
+| 2026-12-17 | train-v3abcd | [sigk-p5-train-v3abcd](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v3abcd) | Tune subjects, changes of `train-v2e`: `train-v3a` (seed 1), `train-v3b` (body size 20%), `train-v3c` (dropout 0.3), `train-v3d` (bone length loss with weight 30). | running |
+| 2026-12-17 | train-v3efg | [sigk-p5-train-v3efg](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v3efg) | Tune subjects: `train-v3e` (1000 diffusion steps), `train-v3f` (large model), `train-v3g` (`train-v2a` with seed 1). The first two have a random body size of 10%. | running |
 
 ## State and next steps (2026-12-16)
 
@@ -84,3 +86,10 @@ Facts for the work:
 - Add options for the experiments: the loss of the bone lengths, the prediction of the noise, the random body size, and a list of guidance values.
 - Add mixed precision, because 5000 steps took approximately 15 minutes.
 - Add checks of the motions to `metrics.py`: the share with a real walk or jump, the change of the bone lengths, and the distance to the nearest train motion.
+
+### 2026-12-17
+
+- Add the results of the second group of experiments. FMD of the tune jumps is approximately 70 for all models, and also for the real train motions. Thus the difference between persons gives most of the value.
+- Correct the check of the nearest train motion. The old check did not use the mirrored motions and the additional jump windows. Do not use the column `nearest` of the jobs `train-v2*`.
+- Add the check of the acceleration of the joints.
+- Add the third group of experiments. It has two runs with a second seed, to measure the random difference.

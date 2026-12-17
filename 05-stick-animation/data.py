@@ -56,6 +56,9 @@ class Joint(IntEnum):
     LEFT_ANKLE = 14
 
 
+# The joint order after a left-right mirror.
+MIRROR = [Joint[j.name.replace("LEFT", "X").replace("RIGHT", "LEFT").replace("X", "RIGHT")] for j in Joint]
+
 # The connections of the joints, from the code of the task.
 BONES = [
     (Joint.PELVIS, Joint.NECK),
@@ -150,6 +153,11 @@ def normalize(window):
     c, s = np.cos(-angle), np.sin(-angle)
     rotated = window @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]], dtype=np.float32)
     return rotated - rotated[:, Joint.PELVIS].mean(axis=0)
+
+
+def mirror(motions):
+    """Change left and right. The person looks to +X, so the sign of Y changes. The argument is a torch tensor."""
+    return motions[..., MIRROR, :] * motions.new_tensor([1.0, -1.0, 1.0])
 
 
 def has_motion(window, motion):
