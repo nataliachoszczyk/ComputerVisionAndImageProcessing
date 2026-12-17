@@ -131,6 +131,33 @@ def load_model(path, device="cpu"):
     return model.to(device).eval()
 
 
+def evaluate_models(paths, data, encoder_path, output, device, tune, guidances=(1.0,), seeds=(1, 2, 3), samples=SAMPLES):
+    """Compare trained models with several random seeds of the generation. `paths` has the model file of each codename.
+
+    With `tune`, the real motions are those of the tune subjects, else those of the test subjects.
+    """
+    sampler = Sampler(data, device, tune)
+    encoder = load_encoder(encoder_path, device)
+    real, reference = sampler.tune if tune else sampler.test, sampler.train_subset(samples)
+    table = []
+
+    def add(source, motions, **keys):
+        rows = zip(evaluate(motions, real, encoder), quality(motions, sampler.train))
+        table.extend(dict(source=source, **keys, **row, **checks) for row, checks in rows)
+        pd.DataFrame(table).to_csv(output, index=False)
+
+    add("real", real)
+    # `nearest` of this row is 0, because these motions are a part of the train set.
+    add("train", reference)
+    for codename, path in paths.items():
+        model = load_model(path, device)
+        for guidance in guidances:
+            for seed in seeds:
+                add(codename, generate(model, samples, guidance, seed), guidance=guidance, seed=seed)
+        print(codename, "done", flush=True)
+    return pd.DataFrame(table)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate an animation of a stickman from a text.")
     parser.add_argument("text", help='for example "walk" or "jump"')
