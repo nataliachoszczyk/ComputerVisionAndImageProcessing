@@ -13,31 +13,19 @@
 | 2026-12-17 | train-v3efg | [sigk-p5-train-v3efg](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-train-v3efg) | Tune subjects: `train-v3e` (1000 diffusion steps), `train-v3f` (large model), `train-v3g` (`train-v2a` with seed 1). The first two have a random body size of 10%. Result: 1000 steps and the large model are equal to `train-v3a` or a little better. 1.9 h. | complete |
 | 2026-12-17 | evaluate-v1 | [sigk-p5-evaluate-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-evaluate-v1) | Compare all models of `train-v2*` and `train-v3*` on the tune subjects, with 3 random seeds of the generation and 3 guidance values. Output: `scores.csv`. Result: all good models are within 2-6% of the row `train`. The difference between seeds is approximately 2%. The prediction of the noise, the small model and a body size of 20% are worse. 45 min. | complete |
 | 2026-12-17 | final-v1 | [sigk-p5-final-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-final-v1) | Train on all train subjects with a random body size of 10%: `final-v1a`, `final-v1b` (large model), `final-v1c` (seed 1). The tune results select the model and the guidance. Result: all three train 40000 steps. 1.8 h. | complete |
-| 2026-12-17 | test-v1 | [sigk-p5-test-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-test-v1) | The table of the task on the test subjects with 3 seeds: `final-v1a`, `final-v1b`, `final-v1c`, `train-v1a`, `train-v1b`. The figures of `final-v1a` and a test of the text command. | running |
+| 2026-12-17 | test-v1 | [sigk-p5-test-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-test-v1) | The table of the task on the test subjects with 3 seeds: `final-v1a`, `final-v1b`, `final-v1c`, `train-v1a`, `train-v1b`. The figures of `final-v1a` and a test of the text command. Result: `final-v1a` has FMD 5.6 (walk) and 14.8 (jump). The real train motions have 5.0 and 18.5. All models are equal within the random difference. 20 min. | complete |
 
-## State and next steps (2026-12-16)
+## State (2026-12-17)
 
-State:
+The project is complete. The report is `SUMMARY.md`, and the notebook is `experiments.ipynb`.
 
-- The data is ready: the output of the job `data-v1` (`motions.npz`, 117 MB, only on Kaggle). A job gets it with `kernel_sources`.
-- The code is complete for the first training: `data.py`, `model.py`, `metrics.py`, `training.py` and `visualization.py`.
-- The job `train-v1ab` runs on the account `nataliachoszczyk`. The training has a limit of 2.5 h.
-- All code is on the branch `pro5`. The last commit of the code is `9851ac1`.
-
-Next steps:
-
-1. Wait for the end of `train-v1ab`: `kaggle kernels status nataliachoszczyk/sigk-p5-train-v1ab`.
-2. Download only the small files: `history.csv`, `summary.csv`, `walk.gif` and `jump.gif` of `train-v1a` and `train-v1b`. Put them in `results/<codename>/`. Do not download `model.pt` and `encoder.pt`.
-3. Compare the two variants with the row `train` of `summary.csv`. Look at the GIF files. Check that the jumps have a flight phase (`has_motion` in `data.py`).
-4. Select the next experiments from the results. Ideas: guidance above 1, a different model size, more diffusion steps, a loss for the bone lengths.
-5. Use `encoder.pt` of `train-v1ab` in all next jobs (`kernel_sources`). Do not train it again, else the FMD values are not comparable.
-6. Make `experiments.ipynb` with the results and the animations.
-7. Write the report `SUMMARY.md` in Polish, with the table of the task (FMD, MPJPE and Var for walk and jump).
-8. At the end of the project, change the main README and merge `pro5` into `main`.
+- The final model is `final-v1a`. Its file `model.pt` is in the output of the job `final-v1` (only on Kaggle).
+- All jobs use the data of `data-v2` and the FMD encoder of `train-v1ab`.
+- The last step is the merge of `pro5` into `main`, after the approval of the team.
 
 Facts for the report:
 
-- The task does not define the features of FMD or the target of MPJPE. The log below gives our definitions.
+- The task does not define the features of FMD or the target of MPJPE. `SUMMARY.md` gives our definitions.
 - The test set has only 91 jump windows of 5 persons. Thus FMD for jump is less exact than FMD for walk.
 - The frame rate of 141 and 143 is our conclusion from the fall acceleration and the step frequency. The CMU web page gives a different value.
 - The text input accepts a text that contains "walk" or "jump". The model uses a label, not a language model.
@@ -101,3 +89,6 @@ Facts for the work:
 - Start the job `final-v1`. The decision rule is fixed before the test results are known: the lowest mean of FMD / FMD of the row `train` on the tune subjects. If the difference is smaller than the difference between seeds, use the simpler model.
 - Select `final-v1a` with guidance 1. On the tune subjects, the large model and other guidance values are better by less than the difference between seeds. Thus the decision rule selects the simpler model.
 - Add `make_figures` to `training.py` and the job `test-v1`. A local test of the text command passes. A text without "walk" or "jump" gives an error message.
+- Add the results of `test-v1`, the notebook `experiments.ipynb` and the report `SUMMARY.md`.
+- Add the figure of the learning curves in `results/summary/`.
+- Add project 5 to the main README.

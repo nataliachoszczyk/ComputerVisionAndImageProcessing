@@ -112,3 +112,19 @@ def quality(motions, train):
             acceleration=float(a.diff(n=2, dim=1).norm(dim=-1).mean()) * FPS ** 2,
             nearest=mpjpe(torch.cat([b, mirror(b)]), a)))
     return rows
+
+
+def summarize(scores, columns=("FMD", "MPJPE", "Var")):
+    """The mean and the standard deviation over the seeds, one row for each source and motion."""
+    table = scores.groupby(["source", "motion"], sort=False)[list(columns)].agg(["mean", "std"])
+    table.columns = [f"{column} {statistic}" for column, statistic in table.columns]
+    return table.unstack("motion").swaplevel(axis=1).sort_index(axis=1, level=0, sort_remaining=False)
+
+
+def relative_fmd(scores):
+    """FMD divided by the FMD of the row "train", as the mean of walk and jump. It is the score that selects the model."""
+    reference = scores[scores["source"] == "train"].set_index("motion")["FMD"]
+    models = scores[~scores["source"].isin(["train", "real"])]
+    ratio = models["FMD"] / models["motion"].map(reference)
+    per_seed = ratio.groupby([models["source"], models["guidance"], models["seed"]], sort=False).mean()
+    return per_seed.groupby(level=[0, 1], sort=False).agg(["mean", "std"])

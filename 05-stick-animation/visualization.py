@@ -50,3 +50,18 @@ def draw_frames(motion, output_filename, title, count=8):
             ax.plot(*motion[frame][list(connection)].T, c="blue", lw=2)
     fig.savefig(output_filename, dpi=60, bbox_inches="tight")
     plt.close(fig)
+
+
+def plot_histories(results, codenames, metric="FMD"):
+    """The metric during the training for each motion, one line for each codename."""
+    import pandas as pd
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    for codename, label in codenames.items():
+        history = pd.read_csv(f"{results}/{codename}/history.csv")
+        for ax, (motion, part) in zip(axes, history.groupby("motion", sort=False)):
+            ax.plot(part["step"], part[metric], marker="o", label=label)
+            ax.set(title=f"{motion}: {metric}", xlabel="step")
+    axes[0].legend()
+    fig.tight_layout()
+    return fig
