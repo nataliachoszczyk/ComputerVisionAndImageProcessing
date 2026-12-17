@@ -11,7 +11,7 @@ import torch
 from data import MOTIONS, STRIDE, TUNE_SUBJECTS, mirror
 from metrics import evaluate, load_encoder, quality
 from model import MotionDiffusion, text_to_label
-from visualization import animate_skeletons
+from visualization import animate_skeletons, draw_frames
 
 SAMPLES = 500  # generated motions of each type in the evaluation
 
@@ -156,6 +156,21 @@ def evaluate_models(paths, data, encoder_path, output, device, tune, guidances=(
                 add(codename, generate(model, samples, guidance, seed), guidance=guidance, seed=seed)
         print(codename, "done", flush=True)
     return pd.DataFrame(table)
+
+
+def make_figures(model_path, data, output, device, count=3, seed=1):
+    """GIF files and frame images of generated motions and of real test motions, for the report."""
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    generated = generate(load_model(model_path, device), count, seed=seed)
+    real = Sampler(data, device).test
+    torch.manual_seed(seed)
+    real = [part[torch.randperm(len(part), device=device)[:count]] for part in real]
+    for source, motions in (("generated", generated), ("real", real)):
+        for motion, group in zip(MOTIONS, motions):
+            group = group.cpu().numpy()
+            animate_skeletons(group, output / f"{source}-{motion}.gif", [f"{source} {motion} {i + 1}" for i in range(count)])
+            draw_frames(group[0], output / f"{source}-{motion}.png", f"{source} {motion}")
 
 
 if __name__ == "__main__":
