@@ -4,30 +4,6 @@
 
 Model dyfuzyjny generuje animację stickmana na podstawie tekstu użytkownika. Obsługiwane są dwa ruchy: chód (*walk*) i skok (*jump*). Animacja ma 48 klatek i 15 stawów w 3D, czyli tensor [48, 15, 3]. Wyniki oceniamy miarami z polecenia: FMD, MPJPE i wariancją między próbkami.
 
-## Wynik
-
-Model końcowy `final-v1a`, zbiór testowy (9 osób, których nie ma w treningu). Wartości to średnia ± odchylenie standardowe z 3 losowań po 500 animacji (job `test-v1`).
-
-| Ruch | FMD ↓ | MPJPE [mm] ↓ | Var [cm²] |
-|---|---:|---:|---:|
-| walk | 5.6 ± 0.4 | 152.8 ± 0.5 | 400.7 ± 10.2 |
-| jump | 14.8 ± 0.2 | 229.7 ± 3.1 | 462.3 ± 12.7 |
-
-Punkt odniesienia: te same miary dla 500 prawdziwych ruchów ze zbioru treningowego, czyli innych osób.
-
-| Ruch | FMD | MPJPE [mm] | Var [cm²] |
-|---|---:|---:|---:|
-| walk | 5.0 | 148.7 | 437.9 |
-| jump | 18.5 | 236.9 | 475.0 |
-
-Model jest na poziomie prawdziwych ruchów innych osób. Dla skoku FMD i MPJPE są nawet niższe niż dla prawdziwych ruchów. Przy 91 skokach testowych miary nie odróżniają więc modelu od danych (sekcja 5).
-
-![Wygenerowane skoki](results/test-v1/figures/generated-jump.gif)
-
-![Wygenerowane chody](results/test-v1/figures/generated-walk.gif)
-
-*Po 3 wygenerowane skoki i chody modelu końcowego. Pojedyncze klatki są w plikach PNG w `results/test-v1/figures/`.*
-
 ## 1. Dane
 
 **Źródło:** CMU Motion Capture w formacie BVH (repozytorium `una-dinosauria/cmu-mocap`), odczyt biblioteką `bvhio`.
@@ -61,10 +37,6 @@ Model jest na poziomie prawdziwych ruchów innych osób. Dla skoku FMD i MPJPE s
 Skoków jest mało, dlatego okna skoku w treningu zaczynają się co 2 klatki (job `data-v2`). Okna testowe zaczynają się co 12 klatek.
 
 **Zbiór *tune*:** osoby 16, 81, 85, 124 i 131 (63 skoki i 238 chodów) są częścią treningu. Na nich wybieramy ustawienia, więc zbiór testowy nie wpływa na żadną decyzję. Model końcowy trenuje na wszystkich osobach treningowych.
-
-![Prawdziwe skoki testowe](results/test-v1/figures/real-jump.gif)
-
-*Prawdziwe skoki ze zbioru testowego, do porównania z animacjami modelu.*
 
 ## 2. Model
 
@@ -124,7 +96,7 @@ Każdy wariant zmienia jedną rzecz względem modelu bazowego `train-v2a`. Ocena
 | `train-v2b` | bez straty prędkości | 6.5 | 73.4 | 144.1 | 237.5 | 1.05 |
 | `train-v2c` | strata długości kości (waga 100) | 7.0 | 76.2 | 147.5 | 237.9 | 1.11 |
 | `train-v2d` | okna skoku co 12 klatek (397 zamiast 2323) | 6.6 | 73.2 | 147.1 | 237.7 | 1.05 |
-| `train-v2e` | wielkość ciała ±10% | 6.8 | 71.6 | 145.6 | 235.8 | 1.06 |
+| **`train-v2e`** | **wielkość ciała ±10% (wybrany)** | **6.8** | **71.6** | **145.6** | **235.8** | **1.06** |
 | `train-v3a` | wielkość ciała ±10%, seed 1 | 6.8 | 70.5 | 144.0 | 239.7 | 1.05 |
 | `train-v3b` | wielkość ciała ±20% | 8.2 | 64.5 | 147.4 | 236.4 | 1.12 |
 | `train-v2f` | sieć przewiduje szum | 7.6 | 89.6 | 158.9 | 240.3 | 1.24 |
@@ -151,7 +123,45 @@ Wnioski:
 
 **Wybór modelu.** Regułę zapisaliśmy przed wynikami testowymi: najniższa miara wyboru, a przy różnicy mniejszej niż różnica między seedami prostszy model. Model końcowy to więc model bazowy z losową wielkością ciała ±10% i guidance 1. Trenuje on na wszystkich osobach treningowych (job `final-v1`).
 
-## 5. Wyniki na zbiorze testowym i sprawdzenia
+## 5. Wynik
+
+### 5.1. Tabela z polecenia
+
+Model końcowy `final-v1a`, zbiór testowy (9 osób, których nie ma w treningu). Wartości to średnia ± odchylenie standardowe z 3 losowań po 500 animacji (job `test-v1`).
+
+| Ruch | FMD ↓ | MPJPE [mm] ↓ | Var [cm²] |
+|---|---:|---:|---:|
+| walk | 5.6 ± 0.4 | 152.8 ± 0.5 | 400.7 ± 10.2 |
+| jump | 14.8 ± 0.2 | 229.7 ± 3.1 | 462.3 ± 12.7 |
+
+Punkt odniesienia: te same miary dla 500 prawdziwych ruchów ze zbioru treningowego, czyli innych osób.
+
+| Ruch | FMD | MPJPE [mm] | Var [cm²] |
+|---|---:|---:|---:|
+| walk | 5.0 | 148.7 | 437.9 |
+| jump | 18.5 | 236.9 | 475.0 |
+
+Model jest na poziomie prawdziwych ruchów innych osób. Dla skoku FMD i MPJPE są nawet niższe niż dla prawdziwych ruchów. Przy 91 skokach testowych miary nie odróżniają więc modelu od danych (sekcja 5.3).
+
+### 5.2. Przykłady
+
+**Zbiór treningowy: chód**
+
+![Chód ze zbioru treningowego](results/train-examples/real-walk.gif)
+
+**Zbiór treningowy: skok**
+
+![Skok ze zbioru treningowego](results/train-examples/real-jump.gif)
+
+**Model: chód**
+
+![Wygenerowany chód](results/figures-v2/examples-walk.gif)
+
+**Model: skok**
+
+![Wygenerowany skok](results/figures-v2/examples-jump.gif)
+
+### 5.3. Porównanie modeli i sprawdzenia
 
 Średnia ± odchylenie z 3 losowań (job `test-v1`). `final-v1b` (duży model) i `final-v1c` (seed 1) pokazują rozrzut wyników. `train-v1a` i `train-v1b` to pierwsze modele: bez gęstszych okien skoku i bez zmiany wielkości ciała, bez mieszanej precyzji, ok. 48 600 kroków.
 
@@ -172,6 +182,7 @@ Wnioski:
 
 - **Na zbiorze testowym wszystkie modele są równe w granicach szumu.** Na osobach *tune* też były blisko siebie. Ze względu na mały zbiór testowy nie można wskazać lepszego modelu.
 - **Ruchy są poprawne.** 97% chodów ma drogę ≥ 0.5 m, a 96% skoków ma fazę lotu. Długość kości zmienia się średnio o 2–3 mm, czego nie widać na animacji.
+- **Kierunek skoków jest jak w danych.** Wśród 100 wygenerowanych skoków 59% idzie do przodu, 36% w miejscu lub w bok, a 5% do tyłu. Okna skoku w danych: 66%, 31% i 3%. Skoki do tyłu w danych to np. „jump backwards off ledge” i skoki z obrotem.
 - **Ruchy są gładsze od prawdziwych** (mniejsze przyspieszenie). Model nie dodaje drgań, ale też nie odtwarza drobnych ruchów.
 - **Model nie kopiuje treningu, ale tworzy jego wariacje.** Wygenerowany ruch jest średnio 7 cm od najbliższego ruchu treningowego, a prawdziwy ruch nowej osoby 11–21 cm.
 - **Wariancja** jest bliska wariancji ruchów treningowych (400 wobec 438, 462 wobec 475). Ruchy testowe mają większą wariancję, bo osoby testowe mają inne style ruchu.
@@ -189,12 +200,3 @@ Wnioski:
 - Losowa wielkość ciała poprawia skoki, których jest mało. Przy zbyt dużej zmianie pogarsza jednak chód.
 - Mały zbiór skoków (99 nagrań, 18 osób) ogranicza zarówno model, jak i dokładność ocen. Bez kilku losowań i oceny prawdziwych ruchów nie da się poprawnie odczytać wyników.
 
-## Pliki
-
-- `data.py`: wybór nagrań, odczyt BVH, okna [48, 15, 3], podział na trening, *tune* i test.
-- `model.py`: transformer i model dyfuzyjny, etykieta z tekstu.
-- `training.py`: trening, ocena, rysunki i generacja z tekstu (wiersz poleceń).
-- `metrics.py`: FMD z autoenkoderem, MPJPE, Var i sprawdzenia.
-- `visualization.py`: rysowanie stickmana z kodu polecenia.
-- `experiments.ipynb`: wszystkie wyniki i rysunki.
-- `jobs/`: joby Kaggle, `results/`: małe wyniki jobów, `WORKLOG.md`: historia pracy.
