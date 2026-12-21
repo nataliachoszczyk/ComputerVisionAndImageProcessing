@@ -8,10 +8,10 @@ import numpy as np
 import pandas as pd
 import torch
 
-from data import MOTIONS, STRIDE, TUNE_SUBJECTS, mirror
+from data import MOTIONS, STRIDE, TUNE_SUBJECTS, Joint, has_motion, mirror
 from metrics import evaluate, load_encoder, quality
 from model import MotionDiffusion, text_to_label
-from visualization import animate_skeletons, draw_frames
+from visualization import SIDE_VIEW, animate_skeletons, draw_frames
 
 SAMPLES = 500  # generated motions of each type in the evaluation
 
@@ -171,6 +171,34 @@ def make_figures(model_path, data, output, device, count=3, seed=1):
             group = group.cpu().numpy()
             animate_skeletons(group, output / f"{source}-{motion}.gif", [f"{source} {motion} {i + 1}" for i in range(count)])
             draw_frames(group[0], output / f"{source}-{motion}.png", f"{source} {motion}")
+
+
+def make_examples(model_path, output, device, count=3, candidates=100, seed=2):
+    """GIF files of clear examples of the final model, seen from the side, and a table with all candidates.
+
+    Random examples are often jumps in place, which do not look like a jump. Thus select the walks with the
+    longest forward movement, and the forward jumps with a flight phase and the highest lift of the pelvis.
+    """
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    generated = generate(load_model(model_path, device), candidates, seed=seed)
+    table = []
+    for motion, motions in zip(MOTIONS, generated):
+        motions = motions.cpu().numpy()
+        pelvis = motions[:, :, Joint.PELVIS]
+        forward = pelvis[:, -1, 0] - pelvis[:, 0, 0]
+        lift = pelvis[:, :, 2].max(axis=1) - np.median(pelvis[:, :, 2], axis=1)
+        moves = np.array([has_motion(window, motion) for window in motions])
+        score = np.where(moves, forward, -np.inf) if motion == "walk" else np.where(moves & (forward > 0.3), lift, -np.inf)
+        best = np.argsort(-score)[:count]
+        table.append(pd.DataFrame(dict(motion=motion, forward=forward, lift=lift, moves=moves,
+                                       selected=np.isin(np.arange(candidates), best))))
+        titles = [f"generated {motion} {i + 1}" for i in range(count)]
+        animate_skeletons(motions[best], output / f"examples-{motion}.gif", titles, view=SIDE_VIEW)
+        draw_frames(motions[best[0]], output / f"examples-{motion}.png", f"generated {motion}", view=SIDE_VIEW)
+    table = pd.concat(table, ignore_index=True)
+    table.to_csv(output / "examples.csv", index=False)
+    return table
 
 
 if __name__ == "__main__":

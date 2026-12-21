@@ -14,6 +14,7 @@
 | 2026-12-17 | evaluate-v1 | [sigk-p5-evaluate-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-evaluate-v1) | Compare all models of `train-v2*` and `train-v3*` on the tune subjects, with 3 random seeds of the generation and 3 guidance values. Output: `scores.csv`. Result: all good models are within 2-6% of the row `train`. The difference between seeds is approximately 2%. The prediction of the noise, the small model and a body size of 20% are worse. 45 min. | complete |
 | 2026-12-17 | final-v1 | [sigk-p5-final-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-final-v1) | Train on all train subjects with a random body size of 10%: `final-v1a`, `final-v1b` (large model), `final-v1c` (seed 1). The tune results select the model and the guidance. Result: all three train 40000 steps. 1.8 h. | complete |
 | 2026-12-17 | test-v1 | [sigk-p5-test-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-test-v1) | The table of the task on the test subjects with 3 seeds: `final-v1a`, `final-v1b`, `final-v1c`, `train-v1a`, `train-v1b`. The figures of `final-v1a` and a test of the text command. Result: `final-v1a` has FMD 5.6 (walk) and 14.8 (jump). The real train motions have 5.0 and 18.5. All models are equal within the random difference. 20 min. | complete |
+| 2026-12-21 | figures-v1 | [sigk-p5-figures-v1](https://www.kaggle.com/code/nataliachoszczyk/sigk-p5-figures-v1) | Clear examples of `final-v1a` for the report, seen from the side. Select 3 of 100 walks (longest forward movement) and 3 of 100 jumps (forward, with a flight phase, highest lift). CPU. | running |
 
 ## State (2026-12-17)
 
@@ -92,3 +93,10 @@ Facts for the work:
 - Add the results of `test-v1`, the notebook `experiments.ipynb` and the report `SUMMARY.md`.
 - Add the figure of the learning curves in `results/summary/`.
 - Add project 5 to the main README.
+
+### 2026-12-21
+
+- The random examples in the report are jumps in place. With the default view, the stickman also looks like it jumps backward.
+- Measure the direction of the real jump windows: 324 forward, 127 in place, 22 to the side, 15 backward. Thus a jump to the back is rare in the data.
+- Add `make_examples` to `training.py` and a side view to `visualization.py`. The side view shows the +X direction to the right.
+- Add the job `figures-v1`.

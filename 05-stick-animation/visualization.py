@@ -5,8 +5,10 @@ import numpy as np
 
 from data import BONES, FPS
 
+SIDE_VIEW = (10, -90)  # elevation and azimuth: the +X direction, where the person looks, goes to the right
 
-def setup_axes(ax, title):
+
+def setup_axes(ax, title, view=None):
     ax.set_xlim(-1.5, 1.5)
     ax.set_ylim(-1.5, 1.5)
     ax.set_zlim(-1.5, 1.5)
@@ -15,15 +17,17 @@ def setup_axes(ax, title):
     ax.set_xlabel("X Axis")
     ax.set_ylabel("Y Axis")
     ax.set_zlabel("Z Axis")
+    if view:
+        ax.view_init(*view)
 
 
-def animate_skeletons(motions, output_filename, titles, fps=FPS):
+def animate_skeletons(motions, output_filename, titles, fps=FPS, view=None):
     """Save a GIF with one 3D stickman for each motion, side by side. Each motion has the shape [T, 15, 3]."""
     fig = plt.figure(figsize=(5 * len(motions), 5))
     artists = []
     for i, title in enumerate(titles):
         ax = fig.add_subplot(1, len(motions), i + 1, projection="3d")
-        setup_axes(ax, title)
+        setup_axes(ax, title, view)
         points = ax.scatter([], [], [], c="red", s=20, zorder=3)
         lines = [ax.plot([], [], [], c="blue", lw=2, zorder=2)[0] for _ in BONES]
         artists.append((points, lines))
@@ -39,12 +43,12 @@ def animate_skeletons(motions, output_filename, titles, fps=FPS):
     plt.close(fig)
 
 
-def draw_frames(motion, output_filename, title, count=8):
+def draw_frames(motion, output_filename, title, count=8, view=None):
     """Save one image with `count` frames of the motion, from the first frame to the last frame."""
     fig = plt.figure(figsize=(3 * count, 3.4))
     for i, frame in enumerate(np.linspace(0, len(motion) - 1, count).round().astype(int)):
         ax = fig.add_subplot(1, count, i + 1, projection="3d")
-        setup_axes(ax, f"{title}, frame {frame}")
+        setup_axes(ax, f"{title}, frame {frame}", view)
         ax.scatter(*motion[frame].T, c="red", s=8)
         for connection in BONES:
             ax.plot(*motion[frame][list(connection)].T, c="blue", lw=2)
