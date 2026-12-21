@@ -8,12 +8,14 @@ import numpy as np
 import pandas as pd
 import torch
 
-from data import MOTIONS, STRIDE, TUNE_SUBJECTS, Joint, has_motion, mirror
+from data import (MOTIONS, STRIDE, TEST_SUBJECTS, TUNE_SUBJECTS, Joint, drop_duplicates, has_motion, make_windows, mirror,
+                  read_joints, recording_path, select_recordings)
 from metrics import evaluate, load_encoder, quality
 from model import MotionDiffusion, text_to_label
-from visualization import SIDE_VIEW, animate_skeletons, draw_frames
+from visualization import animate_skeletons, draw_frames
 
 SAMPLES = 500  # generated motions of each type in the evaluation
+SPECIAL_JUMPS = r"twist|turn|360|180|terrain|side|angle|ledge|hop|backward|singing|box|high|height|stop|balance"
 
 
 class Sampler:
@@ -173,32 +175,65 @@ def make_figures(model_path, data, output, device, count=3, seed=1):
             draw_frames(group[0], output / f"{source}-{motion}.png", f"{source} {motion}")
 
 
-def make_examples(model_path, output, device, count=3, candidates=100, seed=2):
-    """GIF files of clear examples of the final model, seen from the side, and a table with all candidates.
+def example_scores(motions, motion):
+    """The score of each motion as a clear example, and its forward movement, pelvis lift and motion check.
 
-    Random examples are often jumps in place, which do not look like a jump. Thus select the walks with the
-    longest forward movement, and the forward jumps with a flight phase and the highest lift of the pelvis.
+    Random examples are often jumps in place, which do not look like a jump. Thus the best walks have the
+    longest forward movement, and the best jumps go forward and have a flight phase and the highest lift of the pelvis.
+    A good example also stays in the axes of the drawing (-1.5 m to 1.5 m).
     """
+    pelvis = motions[:, :, Joint.PELVIS]
+    forward = pelvis[:, -1, 0] - pelvis[:, 0, 0]
+    lift = pelvis[:, :, 2].max(axis=1) - np.median(pelvis[:, :, 2], axis=1)
+    moves = np.array([has_motion(window, motion) for window in motions]) & (np.abs(motions).max(axis=(1, 2, 3)) < 1.5)
+    score = np.where(moves, forward, -np.inf) if motion == "walk" else np.where(moves & (forward > 0.3), lift, -np.inf)
+    return score, forward, lift, moves
+
+
+def make_examples(model_path, output, device, count=3, candidates=100, seed=2):
+    """GIF files of clear examples of the final model, and a table with all candidates."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     generated = generate(load_model(model_path, device), candidates, seed=seed)
     table = []
     for motion, motions in zip(MOTIONS, generated):
         motions = motions.cpu().numpy()
-        pelvis = motions[:, :, Joint.PELVIS]
-        forward = pelvis[:, -1, 0] - pelvis[:, 0, 0]
-        lift = pelvis[:, :, 2].max(axis=1) - np.median(pelvis[:, :, 2], axis=1)
-        moves = np.array([has_motion(window, motion) for window in motions])
-        score = np.where(moves, forward, -np.inf) if motion == "walk" else np.where(moves & (forward > 0.3), lift, -np.inf)
+        score, forward, lift, moves = example_scores(motions, motion)
         best = np.argsort(-score)[:count]
         table.append(pd.DataFrame(dict(motion=motion, forward=forward, lift=lift, moves=moves,
                                        selected=np.isin(np.arange(candidates), best))))
         titles = [f"generated {motion} {i + 1}" for i in range(count)]
-        animate_skeletons(motions[best], output / f"examples-{motion}.gif", titles, view=SIDE_VIEW)
-        draw_frames(motions[best[0]], output / f"examples-{motion}.png", f"generated {motion}", view=SIDE_VIEW)
+        animate_skeletons(motions[best], output / f"examples-{motion}.gif", titles)
+        draw_frames(motions[best[0]], output / f"examples-{motion}.png", f"generated {motion}")
     table = pd.concat(table, ignore_index=True)
     table.to_csv(output / "examples.csv", index=False)
     return table
+
+
+def make_train_examples(root, output, count=3, recordings=40):
+    """GIF files of clear real examples of the train set, with the selection of make_examples.
+
+    Each example comes from a different person. `recordings` limits the walk recordings, because there are many.
+    """
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    table = select_recordings(root)
+    table = table[~table["subject"].isin(TEST_SUBJECTS)]
+    # Many jump recordings show special jumps (twists, turns, uneven terrain). The plain jumps are better examples.
+    special = table["description"].str.contains(SPECIAL_JUMPS, case=False)
+    table = table[(table["motion"] == "walk") | ~special]
+    table = drop_duplicates(table.groupby("motion").head(recordings), root)
+    for motion in MOTIONS:
+        best = {}
+        for name, subject in table.loc[table["motion"] == motion, ["name", "subject"]].itertuples(index=False):
+            windows, _ = make_windows(read_joints(recording_path(name, root)), motion, STRIDE)
+            if len(windows):
+                score = example_scores(windows, motion)[0]
+                if score.max() > best.get(subject, (-np.inf,))[0]:
+                    best[subject] = (score.max(), windows[score.argmax()])
+        best = sorted(best.values(), key=lambda item: -item[0])[:count]
+        titles = [f"train {motion} {i + 1}" for i in range(count)]
+        animate_skeletons([window for _, window in best], output / f"real-{motion}.gif", titles)
 
 
 if __name__ == "__main__":
