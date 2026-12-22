@@ -8,7 +8,7 @@ University projects for the SIGK (Sztuczna inteligencja w grafice komputerowej) 
 | 2 | `02-low-light-enhancement` | Low light image enhancement |
 | 3 | `03-rendering` | Neural rendering of the Phong model (conditional GAN) |
 | 4 | `04-compression` | 3D mesh compression (network with QEM simplification) |
-| 5 | TBD | TBD |
+| 5 | `05-stick-animation` | Stick animation from a text (diffusion model) |
 
 ## Running
 

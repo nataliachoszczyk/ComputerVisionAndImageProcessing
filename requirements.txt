@@ -33,6 +33,10 @@ huggingface_hub
 # QEM with per-vertex weights for the network on the original mesh (simplify.py).
 pymeshlab
 
+# Project 5: the BVH reader, and the reader of the XLS index of the dataset.
+bvhio==1.5.4
+xlrd==2.0.2
+
 kaggle==2.2.5
 # kaggle 2.2.5 imports six, but does not declare it.
 six
