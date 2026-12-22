@@ -108,3 +108,15 @@ Facts for the work:
 - Add the real examples to `results/train-examples/` (local CPU run, 1 min).
 - Add the job `figures-v2`.
 - Add the results of `figures-v2` to `results/figures-v2/`. The report uses them. Remove `results/figures-v1/`.
+
+### 2026-12-22
+
+- Edit the report `SUMMARY.md`:
+  - Add the full name of DDPM.
+  - Put the section of the metrics before the section of the model.
+  - Mark in the table of the experiments that a lower value is better.
+  - Remove the numbers of windows and the paragraph about the tune subjects from section 1.
+  - Remove the table that compares the final models on the test set. The results stay in the results folder.
+  - Make the conclusions of the experiments simpler.
+  - Add a short description of each group of variants to the section of the experiments.
+  - Replace section 5.3 (checks of the motions) with two sentences in the conclusions. Remove the definitions of these checks from section 2.
